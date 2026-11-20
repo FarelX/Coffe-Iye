@@ -1,4 +1,6 @@
 <?php
+date_default_timezone_set('Asia/Jakarta');
+
 $host = "localhost";
 $user = "root";
 $pass = "";
@@ -13,7 +15,7 @@ if (!$koneksi) {
 // Menyamakan konfigurasi sql_mode dengan XAMPP (non-strict) agar kolom NOT NULL tanpa default value tidak memicu fatal error
 mysqli_query($koneksi, "SET SESSION sql_mode = 'NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION'");
 
-// Auto-migrasi skema tabel untuk fitur Shift Kasir, Struk & Antrean Barista/Dapur
+// Auto-migrasi skema tabel untuk fitur Shift Kasir, Struk, Antrean Barista/Dapur & Master Meja QR
 if (!function_exists('kopi_iye_ensure_schema')) {
     function kopi_iye_ensure_schema($koneksi) {
         // 1. Tabel shift_aktif untuk menyimpan sesi shift & nama kasir yang sedang bertugas
@@ -45,6 +47,16 @@ if (!function_exists('kopi_iye_ensure_schema')) {
             }
         }
 
+        // 2b. Pastikan enum status_closing pada tabel pesanan mendukung nilai 'archived'
+        $c_sc = @mysqli_query($koneksi, "SHOW COLUMNS FROM pesanan LIKE 'status_closing'");
+        if ($c_sc && ($sc_row = mysqli_fetch_assoc($c_sc))) {
+            $sc_type = strtolower($sc_row['Type'] ?? '');
+            if (strpos($sc_type, 'enum') !== false && strpos($sc_type, 'archived') === false) {
+                @mysqli_query($koneksi, "ALTER TABLE pesanan MODIFY COLUMN status_closing ENUM('open','closed','archived') DEFAULT 'open'");
+                @mysqli_query($koneksi, "UPDATE pesanan SET status_closing = 'archived' WHERE status_closing = '' AND id_closing > 0");
+            }
+        }
+
         // 3. Kolom tambahan pada tabel closing_kasir
         $closing_cols = [
             'nama_kasir'  => "ALTER TABLE closing_kasir ADD COLUMN nama_kasir VARCHAR(100) DEFAULT ''",
@@ -56,10 +68,93 @@ if (!function_exists('kopi_iye_ensure_schema')) {
                 @mysqli_query($koneksi, $sql);
             }
         }
+
+        // 4. Tabel Master Meja untuk QR Menu Self-Order
+        @mysqli_query($koneksi, "CREATE TABLE IF NOT EXISTS meja (
+            id_meja INT AUTO_INCREMENT PRIMARY KEY,
+            kode_meja VARCHAR(30) NOT NULL UNIQUE,
+            nama_meja VARCHAR(60) NOT NULL,
+            kapasitas INT NOT NULL DEFAULT 4,
+            area VARCHAR(60) NOT NULL DEFAULT 'Indoor',
+            status_meja ENUM('aktif','nonaktif') NOT NULL DEFAULT 'aktif',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )");
+
+        $cek_meja = @mysqli_query($koneksi, "SELECT COUNT(*) AS cnt FROM meja");
+        if ($cek_meja && ($rm = mysqli_fetch_assoc($cek_meja)) && (int)$rm['cnt'] === 0) {
+            $seed_meja = [
+                ['MEJA-01', 'Meja 01', 2, 'Indoor'],
+                ['MEJA-02', 'Meja 02', 4, 'Indoor'],
+                ['MEJA-03', 'Meja 03', 4, 'Indoor'],
+                ['MEJA-04', 'Meja 04', 4, 'Outdoor'],
+                ['MEJA-05', 'Meja 05', 6, 'Outdoor'],
+            ];
+            foreach ($seed_meja as $sm) {
+                $km = mysqli_real_escape_string($koneksi, $sm[0]);
+                $nm = mysqli_real_escape_string($koneksi, $sm[1]);
+                $kp = (int)$sm[2];
+                $ar = mysqli_real_escape_string($koneksi, $sm[3]);
+                @mysqli_query($koneksi, "INSERT IGNORE INTO meja (kode_meja, nama_meja, kapasitas, area, status_meja) VALUES ('$km', '$nm', $kp, '$ar', 'aktif')");
+            }
+        }
     }
 }
 
 kopi_iye_ensure_schema($koneksi);
+
+if (!function_exists('kopi_iye_get_meja_list')) {
+    function kopi_iye_get_meja_list($koneksi, $only_active = true) {
+        $where = $only_active ? "WHERE status_meja = 'aktif'" : "";
+        $q = @mysqli_query($koneksi, "SELECT * FROM meja $where ORDER BY kode_meja ASC, id_meja ASC");
+        $list = [];
+        if ($q) {
+            while ($r = mysqli_fetch_assoc($q)) {
+                $list[] = $r;
+            }
+        }
+        return $list;
+    }
+}
+
+if (!function_exists('kopi_iye_find_meja')) {
+    /**
+     * Cari data meja berdasarkan parameter QR (?meja=MEJA-01, ?meja=Meja 01, ?meja=01, ?meja=1)
+     */
+    function kopi_iye_find_meja($koneksi, $param) {
+        $raw = trim((string)$param);
+        if ($raw === '') return null;
+
+        $esc = mysqli_real_escape_string($koneksi, $raw);
+        $q = @mysqli_query($koneksi, "SELECT * FROM meja WHERE UPPER(kode_meja) = UPPER('$esc') OR UPPER(nama_meja) = UPPER('$esc') LIMIT 1");
+        if ($q && ($r = mysqli_fetch_assoc($q))) {
+            return $r;
+        }
+
+        // Jika parameter berupa angka saja (misal ?meja=1 atau ?meja=03)
+        if (ctype_digit($raw)) {
+            $num_int = (int)$raw;
+            $num_pad = str_pad((string)$num_int, 2, '0', STR_PAD_LEFT);
+            $kode_try = mysqli_real_escape_string($koneksi, "MEJA-" . $num_pad);
+            $nama_try = mysqli_real_escape_string($koneksi, "Meja " . $num_pad);
+            $q2 = @mysqli_query($koneksi, "SELECT * FROM meja WHERE id_meja = $num_int OR UPPER(kode_meja) = UPPER('$kode_try') OR UPPER(nama_meja) = UPPER('$nama_try') LIMIT 1");
+            if ($q2 && ($r2 = mysqli_fetch_assoc($q2))) {
+                return $r2;
+            }
+        }
+        return null;
+    }
+}
+
+if (!function_exists('kopi_iye_base_url')) {
+    function kopi_iye_base_url() {
+        $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['SERVER_PORT'] ?? '') == 443);
+        $scheme = $is_https ? 'https' : 'http';
+        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $script_dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
+        $script_dir = rtrim($script_dir, '/');
+        return $scheme . '://' . $host . ($script_dir !== '' ? $script_dir : '');
+    }
+}
 
 if (!function_exists('kopi_iye_get_shift_aktif')) {
     function kopi_iye_get_shift_aktif($koneksi) {

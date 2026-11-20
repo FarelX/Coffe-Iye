@@ -10,8 +10,8 @@ if (isset($_SESSION['admin_logged_in'])) {
 $error = "";
 
 if (isset($_POST['login'])) {
-    $username = mysqli_real_escape_string($koneksi, $_POST['username']);
-    $password = $_POST['password'];
+    $username = mysqli_real_escape_string($koneksi, trim($_POST['username'] ?? ''));
+    $password = mysqli_real_escape_string($koneksi, $_POST['password'] ?? '');
     $shift_login = trim($_POST['shift_kasir'] ?? 'Shift 1 (Pagi)');
     $nama_kasir_custom = trim($_POST['nama_kasir_shift'] ?? '');
 

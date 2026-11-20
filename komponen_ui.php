@@ -24,7 +24,7 @@ if (!function_exists('kopi_iye_is_makanan')) {
         if (strpos($k, 'makanan') !== false || strpos($k, 'food') !== false || strpos($k, 'snack') !== false || strpos($k, 'cemilan') !== false) {
             return true;
         }
-        if (preg_match('/(mie|nasi|burger|kentang|roti|toast|croissant|pisang|sosis|cireng|dimsum|rice|bowl|snack|kue|cake|fries|ayam|chicken|beef|steak|spaghetti|pasta|waffle|pancake|tahu|tempe|risol|pastel|donat|donut|cookies|brownies|sandwich|kebab|hotdog)/i', $n)) {
+        if (preg_match('/(mie|nasi|burger|pizza|kentang|roti|toast|croissant|pisang|sosis|cireng|dimsum|rice|bowl|snack|kue|cake|fries|ayam|chicken|beef|steak|spaghetti|pasta|waffle|pancake|tahu|tempe|risol|pastel|donat|donut|cookies|brownies|sandwich|kebab|hotdog)/i', $n)) {
             return true;
         }
         return false;
@@ -76,6 +76,11 @@ if (!function_exists('kopi_iye_sidebar')) {
                 <a href="kasir.php" class="side-nav-link <?= $active_page === 'kasir' ? 'active' : ''; ?>">
                     <span class="nav-icon"><i class="fa-solid fa-cash-register"></i></span>
                     <span>Point of Sale (Kasir)</span>
+                </a>
+
+                <a href="meja_qr.php" class="side-nav-link <?= $active_page === 'meja_qr' ? 'active' : ''; ?>">
+                    <span class="nav-icon"><i class="fa-solid fa-qrcode"></i></span>
+                    <span>Meja &amp; QR Menu</span>
                 </a>
 
                 <div class="nav-section-label mt-2">
@@ -190,6 +195,48 @@ if (!function_exists('kopi_iye_topbar')) {
                     <span class="cafe-pill-name d-none d-lg-inline">Kopi Iye</span>
                     <img src="logo-kopi-iye.jpg" alt="Logo" style="width: 22px; height: 22px; border-radius: 6px; object-fit: cover;">
                 </div>
+            </div>
+        </header>
+        <?php
+    }
+}
+
+if (!function_exists('kopi_iye_customer_qr_topbar')) {
+    /**
+     * Topbar bersih khusus Pelanggan yang masuk melalui Scan QR Code di Meja
+     * (Menyembunyikan menu internal Kasir/Barista/Owner agar fokus ke pemesanan)
+     */
+    function kopi_iye_customer_qr_topbar($meja_nama, $meja_area = '', $cart_total_qty = 0) {
+        ?>
+        <header class="app-topbar qr-customer-topbar">
+            <div class="topbar-left">
+                <a href="index.php" class="brand-link">
+                    <div class="brand-logo-box">
+                        <img src="logo-kopi-iye.jpg" alt="Logo Kopi Iye">
+                    </div>
+                    <div class="brand-title-wrap">
+                        <span class="brand-title">Kopi Iye</span>
+                        <span class="brand-subtitle">QR Digital Menu</span>
+                    </div>
+                </a>
+                <span class="qr-table-pill-top">
+                    <i class="fa-solid fa-qrcode"></i>
+                    <span><?= htmlspecialchars($meja_nama); ?></span>
+                    <?php if (!empty($meja_area)): ?>
+                        <span class="d-none d-sm-inline opacity-75">&bull; <?= htmlspecialchars($meja_area); ?></span>
+                    <?php endif; ?>
+                </span>
+            </div>
+
+            <div class="topbar-right">
+                <a href="#orderDetailPanel" class="btn btn-sm fw-bold rounded-3 px-3 py-2 d-inline-flex align-items-center gap-2 text-white" style="background: var(--brand-red); font-size: 0.78rem;">
+                    <i class="fa-solid fa-bag-shopping"></i>
+                    <span>Keranjang</span>
+                    <span class="badge bg-white text-danger rounded-pill"><?= (int)$cart_total_qty; ?></span>
+                </a>
+                <a href="index.php?exit_qr=1" class="topbar-icon-btn" title="Keluar dari Mode QR Meja (Kembali ke Panel POS)">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                </a>
             </div>
         </header>
         <?php
@@ -519,7 +566,7 @@ if (!function_exists('kopi_iye_layout_scripts')) {
             // Live Polling untuk halaman operasional (Barista, Kasir, Dapur, Laporan)
             (function initKopiIyeLiveOrderPoll() {
                 const path = window.location.pathname.toLowerCase();
-                const isCustomerPage = path.includes('index.php') || path.endsWith('/coffe_iye/') || path.endsWith('/coffe_iye');
+                const isCustomerPage = document.body.dataset.page === 'customer' || path.includes('index.php') || path.endsWith('/coffe_iye/') || path.endsWith('/coffe_iye') || path === '/';
                 if (isCustomerPage) return;
 
                 let currentHash = window.INITIAL_BARISTA_HASH || null;

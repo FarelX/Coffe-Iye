@@ -3,7 +3,44 @@ session_start();
 include 'koneksi.php';
 include 'komponen_ui.php';
 
-// Reset Manual via URL jika diperlukan
+// Keluar dari Mode QR (untuk kembali ke tampilan POS penuh saat demo/operasional)
+if (isset($_GET['exit_qr'])) {
+    unset($_SESSION['is_qr_mode'], $_SESSION['qr_meja_id'], $_SESSION['qr_meja_kode'], $_SESSION['qr_meja_nama'], $_SESSION['qr_meja_area'], $_SESSION['qr_meja_kapasitas']);
+    header("Location: index.php");
+    exit;
+}
+
+// Deteksi Scan QR Code Meja via URL (?meja=MEJA-01 / ?meja=1 / ?meja=Meja 01)
+$qr_error_notice = '';
+if (isset($_GET['meja']) && trim((string)$_GET['meja']) !== '') {
+    $meja_found = kopi_iye_find_meja($koneksi, $_GET['meja']);
+    if ($meja_found && $meja_found['status_meja'] === 'aktif') {
+        $_SESSION['is_qr_mode']        = true;
+        $_SESSION['qr_meja_id']        = (int)$meja_found['id_meja'];
+        $_SESSION['qr_meja_kode']      = $meja_found['kode_meja'];
+        $_SESSION['qr_meja_nama']      = $meja_found['nama_meja'];
+        $_SESSION['qr_meja_area']      = $meja_found['area'];
+        $_SESSION['qr_meja_kapasitas'] = (int)$meja_found['kapasitas'];
+        $_SESSION['no_meja']           = $meja_found['nama_meja'];
+    } elseif ($meja_found && $meja_found['status_meja'] !== 'aktif') {
+        $qr_error_notice = 'Meja "' . $meja_found['nama_meja'] . '" saat ini sedang nonaktif. Silakan pilih meja lain atau hubungi kasir.';
+    } else {
+        $qr_error_notice = 'Kode QR meja "' . trim((string)$_GET['meja']) . '" tidak terdaftar. Silakan pilih nomor meja secara manual.';
+    }
+}
+
+$is_qr_mode = !empty($_SESSION['is_qr_mode']) && !empty($_SESSION['qr_meja_nama']);
+$qr_meja_id = (int)($_SESSION['qr_meja_id'] ?? 0);
+$qr_meja_kode = $_SESSION['qr_meja_kode'] ?? '';
+$qr_meja_nama = $_SESSION['qr_meja_nama'] ?? '';
+$qr_meja_area = $_SESSION['qr_meja_area'] ?? '';
+$qr_meja_kapasitas = (int)($_SESSION['qr_meja_kapasitas'] ?? 4);
+
+// Daftar meja aktif dari database
+$daftar_meja = kopi_iye_get_meja_list($koneksi, true);
+$default_meja_nama = !empty($daftar_meja) ? $daftar_meja[0]['nama_meja'] : 'Meja 01';
+
+// Reset Manual via URL jika diperlukan (tetap mempertahankan sesi meja QR jika aktif)
 if (isset($_GET['reset_cart'])) {
     $_SESSION['cart_pelanggan'] = [];
     header("Location: index.php");
@@ -25,7 +62,12 @@ foreach ($_SESSION['cart_pelanggan'] as $k => $v) {
 // Simpan Nama & Meja secara otomatis di Session jika diisi (AJAX)
 if (isset($_POST['save_info'])) {
     $_SESSION['nama_pemesan'] = mysqli_real_escape_string($koneksi, $_POST['nama_pemesan'] ?? '');
-    $_SESSION['no_meja'] = mysqli_real_escape_string($koneksi, $_POST['no_meja'] ?? 'Meja 01');
+    if ($is_qr_mode) {
+        $req_meja = trim($_POST['no_meja'] ?? $qr_meja_nama);
+        $_SESSION['no_meja'] = ($req_meja === 'Takeaway') ? 'Takeaway' : $qr_meja_nama;
+    } else {
+        $_SESSION['no_meja'] = mysqli_real_escape_string($koneksi, $_POST['no_meja'] ?? $default_meja_nama);
+    }
     echo "OK";
     exit;
 }
@@ -57,7 +99,11 @@ if (isset($_POST['add_cart_submit'])) {
         $_SESSION['nama_pemesan'] = $_POST['nama_pemesan'];
     }
     if (!empty($_POST['no_meja'])) {
-        $_SESSION['no_meja'] = $_POST['no_meja'];
+        if ($is_qr_mode) {
+            $_SESSION['no_meja'] = ($_POST['no_meja'] === 'Takeaway') ? 'Takeaway' : $qr_meja_nama;
+        } else {
+            $_SESSION['no_meja'] = $_POST['no_meja'];
+        }
     }
 
     $item_key = (string)$id_m;
@@ -111,13 +157,19 @@ $success_meja = "";
 $success_total = 0;
 
 if (isset($_POST['kirim_pesanan'])) {
-    $no_meja = mysqli_real_escape_string($koneksi, $_POST['no_meja'] ?? 'Meja 01');
+    $raw_no_meja = trim($_POST['no_meja'] ?? $default_meja_nama);
+    if ($is_qr_mode && $raw_no_meja !== 'Takeaway') {
+        $raw_no_meja = $qr_meja_nama;
+    }
+    $no_meja = mysqli_real_escape_string($koneksi, $raw_no_meja);
     $nama_pemesan = mysqli_real_escape_string($koneksi, trim($_POST['nama_pemesan'] ?? ''));
     
     $_SESSION['nama_pemesan'] = $nama_pemesan;
     $_SESSION['no_meja'] = $no_meja;
     
     $meja_dan_nama = $no_meja . " (" . $nama_pemesan . ")";
+    $meja_matched = ($raw_no_meja !== 'Takeaway') ? kopi_iye_find_meja($koneksi, $raw_no_meja) : null;
+    $id_meja_order = $meja_matched ? (int)$meja_matched['id_meja'] : ($is_qr_mode && $raw_no_meja !== 'Takeaway' ? $qr_meja_id : 0);
     
     if (!empty($_SESSION['cart_pelanggan']) && !empty($nama_pemesan)) {
         $shift_info = kopi_iye_get_shift_aktif($koneksi);
@@ -142,9 +194,10 @@ if (isset($_POST['kirim_pesanan'])) {
             if (!empty($var_text)) {
                 $menu_identifier .= " [$var_text]";
             }
+            $menu_identifier_esc = mysqli_real_escape_string($koneksi, $menu_identifier);
 
-            $q_insert = "INSERT INTO pesanan (no_meja, id_menu, qty, total_harga, status_closing, status_barista, nama_kasir, shift_kasir, waktu_pesan) 
-                         VALUES ('$meja_dan_nama', '$menu_identifier', '$qty', '$total', 'open', 'menunggu', '$kasir_shift_nama', '$shift_label_aktif', NOW())";
+            $q_insert = "INSERT INTO pesanan (id_meja, nama_pelanggan, nama_pemesan, no_meja, id_menu, qty, total_harga, status_closing, status_barista, nama_kasir, shift_kasir, waktu_pesan) 
+                         VALUES ('$id_meja_order', '$nama_pemesan', '$nama_pemesan', '$meja_dan_nama', '$menu_identifier_esc', '$qty', '$total', 'open', 'menunggu', '$kasir_shift_nama', '$shift_label_aktif', NOW())";
             mysqli_query($koneksi, $q_insert);
         }
         
@@ -199,7 +252,7 @@ while ($m = mysqli_fetch_assoc($q_menu)) {
 }
 
 $saved_nama = $_SESSION['nama_pemesan'] ?? '';
-$saved_meja = $_SESSION['no_meja'] ?? 'Meja 01';
+$saved_meja = $_SESSION['no_meja'] ?? ($is_qr_mode ? $qr_meja_nama : $default_meja_nama);
 $is_takeaway_init = ($saved_meja === 'Takeaway');
 
 // Hitung ringkasan keranjang untuk badge & panel
@@ -228,17 +281,60 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="style.css" rel="stylesheet">
 </head>
-<body>
+<body data-page="customer" class="<?= $is_qr_mode ? 'qr-customer-mode' : ''; ?>">
 
 <div class="app-shell">
-    <!-- Left Sidebar (Tave Style + Kopi Iye Red) -->
-    <?php kopi_iye_sidebar('index', $open_orders_count); ?>
+    <!-- Left Sidebar (Disembunyikan otomatis saat pelanggan masuk via Scan QR Meja) -->
+    <?php if (!$is_qr_mode): ?>
+        <?php kopi_iye_sidebar('index', $open_orders_count); ?>
+    <?php endif; ?>
 
     <!-- Main Workspace -->
     <div class="app-main">
-        <?php kopi_iye_topbar('Orders', 'Self-Order Pelanggan', $open_orders_count); ?>
+        <?php if ($is_qr_mode): ?>
+            <?php kopi_iye_customer_qr_topbar($qr_meja_nama, $qr_meja_area, $cart_total_qty); ?>
+        <?php else: ?>
+            <?php kopi_iye_topbar('Orders', 'Self-Order Pelanggan', $open_orders_count); ?>
+        <?php endif; ?>
 
         <main class="app-content">
+            <?php if ($qr_error_notice !== ''): ?>
+            <div class="alert alert-warning border-0 rounded-4 shadow-sm d-flex align-items-center justify-content-between py-2 px-3 mb-3 small fw-semibold">
+                <div>
+                    <i class="fa-solid fa-triangle-exclamation me-1 text-warning"></i>
+                    <?= htmlspecialchars($qr_error_notice); ?>
+                </div>
+                <a href="index.php" class="btn-close" style="font-size: 0.7rem;"></a>
+            </div>
+            <?php endif; ?>
+
+            <?php if ($is_qr_mode): ?>
+            <!-- Banner Selamat Datang Khusus Scan QR Meja -->
+            <div class="qr-welcome-banner">
+                <div class="d-flex align-items-center gap-3 position-relative" style="z-index: 1;">
+                    <div class="qr-welcome-icon">
+                        <i class="fa-solid fa-qrcode"></i>
+                    </div>
+                    <div>
+                        <div class="small fw-bold text-uppercase" style="letter-spacing: 0.06em; opacity: 0.9; font-size: 0.7rem;">
+                            Scan QR Berhasil &bull; Self-Order Digital
+                        </div>
+                        <h5 class="fw-extrabold mb-0 mt-1" style="font-weight: 800;">
+                            Selamat Datang di <?= htmlspecialchars($qr_meja_nama); ?>!
+                        </h5>
+                        <div class="small" style="opacity: 0.92; font-size: 0.78rem;">
+                            Nomor meja sudah terisi otomatis (<?= htmlspecialchars($qr_meja_area); ?> &bull; Kapasitas <?= $qr_meja_kapasitas; ?> orang). Pilih minuman &amp; makanan favoritmu di bawah ini.
+                        </div>
+                    </div>
+                </div>
+                <div class="position-relative d-flex align-items-center gap-2" style="z-index: 1;">
+                    <span class="badge bg-white text-danger fw-extrabold rounded-pill px-3 py-2 shadow-sm" style="font-size: 0.78rem;">
+                        <i class="fa-solid fa-chair me-1"></i> <?= htmlspecialchars($qr_meja_kode); ?>
+                    </span>
+                </div>
+            </div>
+            <?php endif; ?>
+
             <div class="row g-4 align-items-start">
 
                 <!-- LEFT / CENTER COLUMN: MENU CATALOG -->
@@ -375,16 +471,46 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
 
                         <!-- Dine-in Table Selector -->
                         <div class="mb-3 <?= $is_takeaway_init ? 'd-none' : ''; ?>" id="boxMejaSelect">
-                            <label class="field-label-clean">Pilih Nomor Meja</label>
-                            <select id="selectMejaDineIn" class="select-clean fw-bold">
-                                <?php 
-                                $mejas_dine = ['Meja 01', 'Meja 02', 'Meja 03', 'Meja 04', 'Meja 05'];
-                                foreach ($mejas_dine as $mj) {
-                                    $sel = ($saved_meja === $mj) ? 'selected' : '';
-                                    echo "<option value='$mj' $sel>$mj</option>";
-                                }
-                                ?>
-                            </select>
+                            <label class="field-label-clean">
+                                <?= $is_qr_mode ? 'Nomor Meja (Otomatis dari Scan QR)' : 'Pilih Nomor Meja'; ?>
+                            </label>
+                            <?php if ($is_qr_mode): ?>
+                                <div class="qr-locked-table-box">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="d-inline-flex align-items-center justify-content-center rounded-3 text-white" style="width: 34px; height: 34px; background: var(--brand-red); font-size: 0.9rem;">
+                                            <i class="fa-solid fa-qrcode"></i>
+                                        </span>
+                                        <div>
+                                            <div class="fw-extrabold text-dark" style="font-size: 0.92rem; font-weight: 800;"><?= htmlspecialchars($qr_meja_nama); ?></div>
+                                            <div class="text-muted" style="font-size: 0.7rem;"><?= htmlspecialchars($qr_meja_kode); ?> &bull; <?= htmlspecialchars($qr_meja_area); ?></div>
+                                        </div>
+                                    </div>
+                                    <span class="badge rounded-pill px-2 py-1" style="background: #FFFFFF; color: var(--brand-red); border: 1px solid var(--brand-red-border); font-size: 0.68rem; font-weight: 700;">
+                                        <i class="fa-solid fa-lock me-1"></i>Terkunci QR
+                                    </span>
+                                </div>
+                                <select id="selectMejaDineIn" class="d-none">
+                                    <option value="<?= htmlspecialchars($qr_meja_nama); ?>" selected><?= htmlspecialchars($qr_meja_nama); ?></option>
+                                </select>
+                            <?php else: ?>
+                                <select id="selectMejaDineIn" class="select-clean fw-bold">
+                                    <?php 
+                                    if (!empty($daftar_meja)) {
+                                        foreach ($daftar_meja as $dm) {
+                                            $mj = $dm['nama_meja'];
+                                            $sel = ($saved_meja === $mj) ? 'selected' : '';
+                                            echo "<option value='" . htmlspecialchars($mj, ENT_QUOTES) . "' $sel>" . htmlspecialchars($mj . ' (' . $dm['area'] . ')') . "</option>";
+                                        }
+                                    } else {
+                                        $mejas_dine = ['Meja 01', 'Meja 02', 'Meja 03', 'Meja 04', 'Meja 05'];
+                                        foreach ($mejas_dine as $mj) {
+                                            $sel = ($saved_meja === $mj) ? 'selected' : '';
+                                            echo "<option value='$mj' $sel>$mj</option>";
+                                        }
+                                    }
+                                    ?>
+                                </select>
+                            <?php endif; ?>
                         </div>
 
                         <!-- Customer Name -->
@@ -601,16 +727,20 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <?php kopi_iye_layout_scripts(); ?>
 <script>
+    const IS_QR_MODE = <?= json_encode($is_qr_mode); ?>;
+    const QR_MEJA_NAMA = <?= json_encode($qr_meja_nama); ?>;
+
     document.addEventListener('DOMContentLoaded', function() {
         const inputNama = document.getElementById('namaPemesan');
         const hiddenMeja = document.getElementById('pilihMeja');
         const selectDineIn = document.getElementById('selectMejaDineIn');
 
-        // Restore from localStorage if session empty
+        // Restore nama from localStorage if session empty
         if (localStorage.getItem('kopi_nama') && !inputNama.value) {
             inputNama.value = localStorage.getItem('kopi_nama');
         }
-        if (localStorage.getItem('kopi_meja') && hiddenMeja.value === 'Meja 01' && !<?= json_encode(!empty($_SESSION['no_meja'])); ?>) {
+        // Jangan timpa meja dari localStorage jika sedang dalam Mode Scan QR
+        if (!IS_QR_MODE && localStorage.getItem('kopi_meja') && !<?= json_encode(!empty($_SESSION['no_meja'])); ?>) {
             const storedMeja = localStorage.getItem('kopi_meja');
             hiddenMeja.value = storedMeja;
             if (storedMeja === 'Takeaway') {
@@ -709,7 +839,7 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
             tabDine.classList.add('active');
             tabTake.classList.remove('active');
             boxMeja.classList.remove('d-none');
-            hiddenMeja.value = selectDineIn.value || 'Meja 01';
+            hiddenMeja.value = IS_QR_MODE ? QR_MEJA_NAMA : (selectDineIn.value || 'Meja 01');
         }
 
         if (sync && window.syncCustomerInfoGlobal) {

@@ -1377,7 +1377,150 @@ body.sidebar-collapsed .topbar-expand-btn {
     }
 }
 
-/* Thermal Struk Print Styling */
+/* ==========================================================================
+   QR MENU SELF-ORDER & TABLE QR MANAGEMENT STYLES
+   ========================================================================== */
+
+body.qr-customer-mode .app-main {
+    margin-left: 0 !important;
+}
+
+.qr-customer-topbar {
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+}
+
+.qr-table-pill-top {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--brand-red-soft);
+    color: var(--brand-red);
+    border: 1.5px solid var(--brand-red-border);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+}
+
+.qr-welcome-banner {
+    background: linear-gradient(135deg, #EB1F2A 0%, #B8121B 100%);
+    color: #FFFFFF;
+    border-radius: 20px;
+    padding: 18px 22px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    box-shadow: 0 12px 28px rgba(235, 31, 42, 0.22);
+    position: relative;
+    overflow: hidden;
+}
+
+.qr-welcome-banner::after {
+    content: '';
+    position: absolute;
+    right: -30px;
+    top: -30px;
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1);
+    pointer-events: none;
+}
+
+.qr-welcome-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+    flex-shrink: 0;
+}
+
+.qr-locked-table-box {
+    background: var(--brand-red-soft);
+    border: 1.5px solid var(--brand-red-border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.qr-table-card {
+    background: #FFFFFF;
+    border: 1px solid var(--border-light);
+    border-radius: 20px;
+    padding: 18px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: var(--shadow-xs);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.qr-table-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--brand-red-border);
+}
+
+.qr-table-card.inactive-table {
+    opacity: 0.65;
+    background: #FAFAFB;
+}
+
+.qr-canvas-stage {
+    background: #FFFFFF;
+    border: 1.5px dashed var(--border-default);
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 12px 0;
+    position: relative;
+}
+
+.qr-canvas-stage canvas,
+.qr-canvas-stage img {
+    border-radius: 8px;
+    max-width: 100%;
+    height: auto !important;
+}
+
+/* Print-only QR Tent Card Sheet */
+#printableQrSheet {
+    display: none;
+}
+
+.qr-tent-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px;
+}
+
+.qr-tent-card {
+    border: 2px solid #EB1F2A;
+    border-radius: 18px;
+    padding: 20px 18px;
+    text-align: center;
+    background: #FFFFFF;
+    page-break-inside: avoid;
+    break-inside: avoid;
+}
+
+/* Thermal Struk & QR Tent Card Print Styling */
 @media print {
     body * {
         visibility: hidden;
@@ -1392,6 +1535,19 @@ body.sidebar-collapsed .topbar-expand-btn {
         width: 100%;
         padding: 16px;
         box-shadow: none !important;
+    }
+    body.printing-qr-sheet #printableQrSheet {
+        display: block !important;
+        visibility: visible !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 10px;
+        background: #FFFFFF;
+    }
+    body.printing-qr-sheet #printableQrSheet * {
+        visibility: visible !important;
     }
     .no-print {
         display: none !important;

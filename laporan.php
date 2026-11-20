@@ -14,20 +14,36 @@ if (isset($_GET['reset_demo'])) {
 
 // Aksi Tambah Menu Cafe Baru
 if (isset($_POST['tambah_menu'])) {
-    $nama_menu = mysqli_real_escape_string($koneksi, $_POST['nama_menu']);
+    $nama_menu = mysqli_real_escape_string($koneksi, trim($_POST['nama_menu']));
     $id_kategori = (int)$_POST['id_kategori'];
     $harga = (float)$_POST['harga'];
-    $deskripsi = mysqli_real_escape_string($koneksi, $_POST['deskripsi']);
+    $deskripsi = mysqli_real_escape_string($koneksi, trim($_POST['deskripsi'] ?? ''));
 
     mysqli_query($koneksi, "INSERT INTO menu (nama_menu, id_kategori, harga, deskripsi, stok) VALUES ('$nama_menu', '$id_kategori', '$harga', '$deskripsi', 100)");
     echo "<script>alert('Menu Baru Berhasil Ditambahkan!'); window.location='laporan.php';</script>";
     exit;
 }
 
+// Aksi Edit Master Menu
+if (isset($_POST['edit_menu'])) {
+    $id_edit = (int)$_POST['id_menu'];
+    $nama_menu = mysqli_real_escape_string($koneksi, trim($_POST['nama_menu']));
+    $id_kategori = (int)$_POST['id_kategori'];
+    $harga = (float)$_POST['harga'];
+    $deskripsi = mysqli_real_escape_string($koneksi, trim($_POST['deskripsi'] ?? ''));
+
+    if ($id_edit > 0 && $nama_menu !== '') {
+        mysqli_query($koneksi, "UPDATE menu SET nama_menu = '$nama_menu', id_kategori = '$id_kategori', harga = '$harga', deskripsi = '$deskripsi' WHERE id_menu = '$id_edit'");
+        echo "<script>alert('Data Menu Berhasil Diperbarui!'); window.location='laporan.php';</script>";
+        exit;
+    }
+}
+
 // Aksi Hapus Menu
 if (isset($_GET['hapus_menu'])) {
     $id_del = (int)$_GET['hapus_menu'];
     mysqli_query($koneksi, "DELETE FROM menu WHERE id_menu = '$id_del'");
+    mysqli_query($koneksi, "DELETE FROM resep WHERE id_menu = '$id_del'");
     echo "<script>alert('Menu Berhasil Dihapus!'); window.location='laporan.php';</script>";
     exit;
 }
@@ -266,7 +282,7 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                                         <th>Kategori</th>
                                         <th class="text-end">Harga</th>
                                         <th>Deskripsi</th>
-                                        <th class="text-center pe-4">Hapus</th>
+                                        <th class="text-center pe-4">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -274,6 +290,13 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                                     $no_m = 1;
                                     foreach ($menu_list_master as $m): 
                                         $vis_master = kopi_iye_menu_visual($m['nama_menu'], $m['nama_kategori'] ?? 'minuman');
+                                        $menu_edit_json = htmlspecialchars(json_encode([
+                                            'id_menu' => (int)$m['id_menu'],
+                                            'nama_menu' => $m['nama_menu'],
+                                            'id_kategori' => (int)$m['id_kategori'],
+                                            'harga' => (float)$m['harga'],
+                                            'deskripsi' => $m['deskripsi'] ?? ''
+                                        ]), ENT_QUOTES);
                                     ?>
                                     <tr class="master-menu-row" data-nama="<?= htmlspecialchars(strtolower($m['nama_menu'] . ' ' . ($m['nama_kategori'] ?? ''))); ?>">
                                         <td class="ps-4 fw-bold text-muted"><?= $no_m++; ?></td>
@@ -295,9 +318,14 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                                         </td>
                                         <td class="small text-muted"><?= htmlspecialchars($m['deskripsi'] ?: '-'); ?></td>
                                         <td class="text-center pe-4">
-                                            <a href="laporan.php?hapus_menu=<?= $m['id_menu']; ?>" class="topbar-icon-btn text-danger" style="width: 32px; height: 32px;" onclick="return confirm('Yakin hapus menu ini?');" title="Hapus Menu">
-                                                <i class="fa-regular fa-trash-can"></i>
-                                            </a>
+                                            <div class="d-inline-flex align-items-center gap-1">
+                                                <button type="button" class="topbar-icon-btn text-primary" style="width: 32px; height: 32px;" onclick="openEditMenuModal(<?= $menu_edit_json; ?>)" title="Edit Menu">
+                                                    <i class="fa-regular fa-pen-to-square"></i>
+                                                </button>
+                                                <a href="laporan.php?hapus_menu=<?= $m['id_menu']; ?>" class="topbar-icon-btn text-danger" style="width: 32px; height: 32px;" onclick="return confirm('Yakin hapus menu ini beserta resep terkait?');" title="Hapus Menu">
+                                                    <i class="fa-regular fa-trash-can"></i>
+                                                </a>
+                                            </div>
                                         </td>
                                     </tr>
                                     <?php endforeach; ?>
@@ -309,6 +337,52 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
             </div>
 
         </main>
+    </div>
+</div>
+
+<!-- Modal Edit Master Menu -->
+<div class="modal fade" id="modalEditMenu" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+            <div class="modal-header border-bottom px-4 py-3 bg-white">
+                <div class="d-flex align-items-center gap-2">
+                    <img src="logo-kopi-iye.jpg" alt="Kopi Iye" style="width: 30px; height: 30px; border-radius: 8px;">
+                    <h6 class="modal-title fw-bold text-dark m-0">Edit Master Menu</h6>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="laporan.php">
+                <div class="modal-body p-4">
+                    <input type="hidden" name="id_menu" id="editMenuId">
+                    <div class="mb-3">
+                        <label class="field-label-clean">Nama Menu</label>
+                        <input type="text" name="nama_menu" id="editMenuNama" class="input-clean" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="field-label-clean">Kategori Menu</label>
+                        <select name="id_kategori" id="editMenuKategori" class="select-clean fw-bold" required>
+                            <?php foreach ($kategori_list as $id_k => $nama_k): ?>
+                                <option value="<?= $id_k; ?>"><?= htmlspecialchars($nama_k); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="field-label-clean">Harga Jual (Rp)</label>
+                        <input type="number" name="harga" id="editMenuHarga" class="input-clean fw-bold" min="0" required>
+                    </div>
+                    <div class="mb-1">
+                        <label class="field-label-clean">Deskripsi / Varian</label>
+                        <input type="text" name="deskripsi" id="editMenuDeskripsi" class="input-clean" placeholder="Contoh: Signature Ice / Hot">
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4 pt-0">
+                    <button type="submit" name="edit_menu" class="btn-primary-red">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span>Simpan Perubahan</span>
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 
@@ -346,6 +420,16 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
             tr.classList.toggle('d-none', q !== '' && !nm.includes(q));
         });
     });
+
+    function openEditMenuModal(data) {
+        document.getElementById('editMenuId').value = data.id_menu || '';
+        document.getElementById('editMenuNama').value = data.nama_menu || '';
+        document.getElementById('editMenuKategori').value = data.id_kategori || '';
+        document.getElementById('editMenuHarga').value = data.harga || 0;
+        document.getElementById('editMenuDeskripsi').value = data.deskripsi || '';
+        var editModal = new bootstrap.Modal(document.getElementById('modalEditMenu'));
+        editModal.show();
+    }
 
     function showDetailModal(idClosing, infoTgl) {
         document.getElementById('detailModalTitle').innerText = 'Rincian Shift: ' + infoTgl;

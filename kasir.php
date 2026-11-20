@@ -26,6 +26,8 @@ if (isset($_POST['simpan_shift_kasir'])) {
 }
 
 $shift_aktif = kopi_iye_get_shift_aktif($koneksi);
+$daftar_meja = kopi_iye_get_meja_list($koneksi, true);
+$default_meja_kasir = !empty($daftar_meja) ? $daftar_meja[0]['nama_meja'] : 'Meja 01';
 
 // Fetch Master Menu + Hitung Stok Dinamis Berdasarkan Bahan Baku Dapur (BOM)
 $q_menu = mysqli_query($koneksi, "SELECT menu.*, kategori_menu.nama_kategori FROM menu LEFT JOIN kategori_menu ON menu.id_kategori = kategori_menu.id_kategori ORDER BY menu.nama_menu ASC");
@@ -146,6 +148,10 @@ if (isset($_POST['bayar_langsung'])) {
     $kasir_pelayan = mysqli_real_escape_string($koneksi, $shift_aktif['nama_kasir']);
     $shift_pelayan = mysqli_real_escape_string($koneksi, $shift_aktif['shift_nama']);
 
+    $meja_matched = ($no_meja !== 'Takeaway') ? kopi_iye_find_meja($koneksi, $no_meja) : null;
+    $id_meja_val = $meja_matched ? (int)$meja_matched['id_meja'] : 0;
+    $nama_pel_db = $nama_pemesan !== '' ? $nama_pemesan : 'Walk-in Customer';
+
     if (!empty($_SESSION['cart_kasir']) && is_array($_SESSION['cart_kasir'])) {
         $total_pembelian = 0;
 
@@ -174,9 +180,10 @@ if (isset($_POST['bayar_langsung'])) {
                 } else {
                     $menu_tag = $id_m . " [KASIR_PAID]";
                 }
+                $menu_tag_esc = mysqli_real_escape_string($koneksi, $menu_tag);
 
-                mysqli_query($koneksi, "INSERT INTO pesanan (no_meja, id_menu, qty, total_harga, status_closing, status_barista, nama_kasir, shift_kasir, waktu_pesan) 
-                                        VALUES ('$meja_dan_nama', '$menu_tag', '$qty', '$total', 'open', 'menunggu', '$kasir_pelayan', '$shift_pelayan', NOW())");
+                mysqli_query($koneksi, "INSERT INTO pesanan (id_meja, nama_pelanggan, nama_pemesan, no_meja, id_menu, qty, total_harga, status_closing, status_barista, nama_kasir, shift_kasir, waktu_pesan) 
+                                        VALUES ('$id_meja_val', '$nama_pel_db', '$nama_pel_db', '$meja_dan_nama', '$menu_tag_esc', '$qty', '$total', 'open', 'menunggu', '$kasir_pelayan', '$shift_pelayan', NOW())");
             }
         }
 
@@ -333,11 +340,11 @@ $item_terjual = $stat['item_terjual'] ?? 0;
 $total_order = $stat['total_order'] ?? 0;
 
 // Fetch SEMUA Pesanan Aktif (Status OPEN)
-$q_antrean = mysqli_query($koneksi, "SELECT no_meja, id_menu, SUM(qty) as total_qty, SUM(total_harga) as subtotal 
+$q_antrean = mysqli_query($koneksi, "SELECT no_meja, id_menu, SUM(qty) as total_qty, SUM(total_harga) as subtotal, MAX(id_pesanan) as max_id 
                                      FROM pesanan 
                                      WHERE status_closing = 'open' 
                                      GROUP BY no_meja, id_menu 
-                                     ORDER BY id_pesanan DESC");
+                                     ORDER BY max_id DESC");
 $antrean_list = [];
 while ($a = mysqli_fetch_assoc($q_antrean)) {
     $raw_id = $a['id_menu'];
@@ -364,6 +371,8 @@ while ($a = mysqli_fetch_assoc($q_antrean)) {
     
     if (!isset($antrean_list[$a['no_meja']]['is_kasir_direct'])) {
         $antrean_list[$a['no_meja']]['is_kasir_direct'] = $is_kasir_paid;
+    } elseif ($is_kasir_paid) {
+        $antrean_list[$a['no_meja']]['is_kasir_direct'] = true;
     }
 }
 
@@ -707,16 +716,18 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
                                 </button>
                             </div>
 
-                            <input type="hidden" name="no_meja" id="kasirPilihMeja" value="Meja 01">
+                            <input type="hidden" name="no_meja" id="kasirPilihMeja" value="<?= htmlspecialchars($default_meja_kasir); ?>">
 
                             <div class="mb-3" id="kasirBoxMeja">
                                 <label class="field-label-clean">Pilih Meja</label>
                                 <select id="kasirSelectDineIn" class="select-clean fw-bold">
-                                    <option value="Meja 01">Meja 01</option>
-                                    <option value="Meja 02">Meja 02</option>
-                                    <option value="Meja 03">Meja 03</option>
-                                    <option value="Meja 04">Meja 04</option>
-                                    <option value="Meja 05">Meja 05</option>
+                                    <?php if (!empty($daftar_meja)): ?>
+                                        <?php foreach ($daftar_meja as $dm): ?>
+                                            <option value="<?= htmlspecialchars($dm['nama_meja']); ?>"><?= htmlspecialchars($dm['nama_meja']); ?> (<?= htmlspecialchars($dm['area']); ?>)</option>
+                                        <?php endforeach; ?>
+                                    <?php else: ?>
+                                        <option value="Meja 01">Meja 01</option>
+                                    <?php endif; ?>
                                 </select>
                             </div>
 
@@ -1009,7 +1020,7 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
 
                     <div class="p-3 rounded-3 mt-3" style="background: #FFF1F2; border: 1px dashed #FECDD3;">
                         <div class="fw-bold text-danger small mb-2">
-                            <i class="fa-solid fa-Right-left me-1"></i> Pergantian ke Shift Berikutnya (Opsional)
+                            <i class="fa-solid fa-right-left me-1"></i> Pergantian ke Shift Berikutnya (Opsional)
                         </div>
                         <div class="row g-2">
                             <div class="col-sm-6">
@@ -1059,7 +1070,12 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
             <div class="p-2 px-3 rounded-3 mb-2 small" style="background: #FFF1F2; border: 1px solid #FECDD3; font-size: 0.78rem;">
                 <div class="d-flex justify-content-between mb-1">
                     <span class="text-muted">Meja / Pelanggan:</span>
-                    <strong class="text-dark"><?= htmlspecialchars($receipt_meja); ?> (<?= htmlspecialchars($receipt_nama); ?>)</strong>
+                    <?php
+                    $receipt_label_pelanggan = ($receipt_nama !== '' && $receipt_nama !== $receipt_meja)
+                        ? ($receipt_meja . ' (' . $receipt_nama . ')')
+                        : $receipt_meja;
+                    ?>
+                    <strong class="text-dark"><?= htmlspecialchars($receipt_label_pelanggan); ?></strong>
                 </div>
                 <div class="d-flex justify-content-between mb-1">
                     <span class="text-muted">Dilayani oleh (Kasir):</span>
