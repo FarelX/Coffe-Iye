@@ -191,7 +191,7 @@ if (!function_exists('kopi_iye_topbar')) {
                 <div class="topbar-divider d-none d-sm-block"></div>
 
                 <div class="topbar-cafe-pill">
-                    <span class="cafe-status-tag">Open</span>
+                    <span class="cafe-status-tag d-none d-sm-inline-block">Open</span>
                     <span class="cafe-pill-name d-none d-lg-inline">Kopi Iye</span>
                     <img src="logo-kopi-iye.jpg" alt="Logo" style="width: 22px; height: 22px; border-radius: 6px; object-fit: cover;">
                 </div>
@@ -216,25 +216,25 @@ if (!function_exists('kopi_iye_customer_qr_topbar')) {
                     </div>
                     <div class="brand-title-wrap">
                         <span class="brand-title">Kopi Iye</span>
-                        <span class="brand-subtitle">QR Digital Menu</span>
+                        <span class="brand-subtitle d-none d-sm-block">QR Digital Menu</span>
                     </div>
                 </a>
                 <span class="qr-table-pill-top">
                     <i class="fa-solid fa-qrcode"></i>
-                    <span><?= htmlspecialchars($meja_nama); ?></span>
+                    <span class="text-truncate"><?= htmlspecialchars($meja_nama); ?></span>
                     <?php if (!empty($meja_area)): ?>
-                        <span class="d-none d-sm-inline opacity-75">&bull; <?= htmlspecialchars($meja_area); ?></span>
+                        <span class="d-none d-md-inline opacity-75">&bull; <?= htmlspecialchars($meja_area); ?></span>
                     <?php endif; ?>
                 </span>
             </div>
 
             <div class="topbar-right">
-                <a href="#orderDetailPanel" class="btn btn-sm fw-bold rounded-3 px-3 py-2 d-inline-flex align-items-center gap-2 text-white" style="background: var(--brand-red); font-size: 0.78rem;">
+                <a href="#orderDetailPanel" class="btn btn-sm fw-bold rounded-3 px-2 px-sm-3 py-2 d-inline-flex align-items-center gap-2 text-white flex-shrink-0" style="background: var(--brand-red); font-size: 0.78rem;">
                     <i class="fa-solid fa-bag-shopping"></i>
-                    <span>Keranjang</span>
+                    <span class="d-none d-sm-inline">Keranjang</span>
                     <span class="badge bg-white text-danger rounded-pill"><?= (int)$cart_total_qty; ?></span>
                 </a>
-                <a href="index.php?exit_qr=1" class="topbar-icon-btn" title="Keluar dari Mode QR Meja (Kembali ke Panel POS)">
+                <a href="index.php?exit_qr=1" class="topbar-icon-btn flex-shrink-0" title="Keluar dari Mode QR Meja (Kembali ke Panel POS)">
                     <i class="fa-solid fa-arrow-right-from-bracket"></i>
                 </a>
             </div>

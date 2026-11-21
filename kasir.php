@@ -402,7 +402,7 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="style.css" rel="stylesheet">
+    <link href="style.css?v=<?= filemtime('style.css'); ?>" rel="stylesheet">
 </head>
 <body>
 
@@ -464,7 +464,7 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
                     </div>
 
                     <div class="col-xl-2 col-md-3 d-flex align-items-end">
-                        <button type="submit" name="simpan_shift_kasir" class="btn-primary-red py-2 px-3 w-100" style="height: 40px; font-size: 0.82rem; margin-top: 18px;">
+                        <button type="submit" name="simpan_shift_kasir" class="btn-primary-red py-2 px-3 w-100 mt-1 mt-md-3" style="height: 40px; font-size: 0.82rem;">
                             <i class="fa-solid fa-user-check"></i>
                             <span>Simpan Shift</span>
                         </button>
@@ -545,8 +545,8 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
                         <div class="col-xl-4 col-md-6">
                             <div class="queue-ticket-card">
                                 <div>
-                                    <div class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom">
-                                        <h6 class="fw-extrabold m-0" style="font-size: 0.92rem; color: var(--text-primary);">
+                                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 pb-2 mb-2 border-bottom">
+                                        <h6 class="fw-extrabold m-0 text-break" style="font-size: 0.92rem; color: var(--text-primary);">
                                             <i class="fa-solid fa-chair me-1 text-danger"></i> <?= htmlspecialchars($meja_name); ?>
                                         </h6>
                                         <?php if ($is_kasir_direct): ?>
@@ -1126,7 +1126,7 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
                 Pesanan Anda sedang disiapkan oleh Barista &amp; Dapur.
             </div>
 
-            <div class="d-flex gap-2 no-print">
+            <div class="d-flex flex-wrap gap-2 no-print">
                 <button type="button" class="btn btn-light border fw-bold py-2 px-3 rounded-3" onclick="window.print()">
                     <i class="fa-solid fa-print me-1"></i> Cetak Struk
                 </button>

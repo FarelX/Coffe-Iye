@@ -279,7 +279,7 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="style.css" rel="stylesheet">
+    <link href="style.css?v=<?= filemtime('style.css'); ?>" rel="stylesheet">
 </head>
 <body data-page="customer" class="<?= $is_qr_mode ? 'qr-customer-mode' : ''; ?>">
 
@@ -311,24 +311,24 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
             <?php if ($is_qr_mode): ?>
             <!-- Banner Selamat Datang Khusus Scan QR Meja -->
             <div class="qr-welcome-banner">
-                <div class="d-flex align-items-center gap-3 position-relative" style="z-index: 1;">
+                <div class="d-flex align-items-center gap-3 position-relative min-w-0 flex-grow-1" style="z-index: 1;">
                     <div class="qr-welcome-icon">
                         <i class="fa-solid fa-qrcode"></i>
                     </div>
-                    <div>
-                        <div class="small fw-bold text-uppercase" style="letter-spacing: 0.06em; opacity: 0.9; font-size: 0.7rem;">
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="small fw-bold text-uppercase" style="letter-spacing: 0.05em; opacity: 0.9; font-size: 0.68rem;">
                             Scan QR Berhasil &bull; Self-Order Digital
                         </div>
-                        <h5 class="fw-extrabold mb-0 mt-1" style="font-weight: 800;">
+                        <h5 class="fw-extrabold mb-0 mt-1 text-break" style="font-weight: 800;">
                             Selamat Datang di <?= htmlspecialchars($qr_meja_nama); ?>!
                         </h5>
-                        <div class="small" style="opacity: 0.92; font-size: 0.78rem;">
-                            Nomor meja sudah terisi otomatis (<?= htmlspecialchars($qr_meja_area); ?> &bull; Kapasitas <?= $qr_meja_kapasitas; ?> orang). Pilih minuman &amp; makanan favoritmu di bawah ini.
+                        <div class="small text-break" style="opacity: 0.92; font-size: 0.76rem; line-height: 1.4;">
+                            Nomor meja otomatis terisi (<?= htmlspecialchars($qr_meja_area); ?> &bull; <?= $qr_meja_kapasitas; ?> org). Silakan pilih menu di bawah ini.
                         </div>
                     </div>
                 </div>
-                <div class="position-relative d-flex align-items-center gap-2" style="z-index: 1;">
-                    <span class="badge bg-white text-danger fw-extrabold rounded-pill px-3 py-2 shadow-sm" style="font-size: 0.78rem;">
+                <div class="position-relative d-flex align-items-center gap-2 flex-shrink-0" style="z-index: 1;">
+                    <span class="badge bg-white text-danger fw-extrabold rounded-pill px-3 py-2 shadow-sm" style="font-size: 0.76rem;">
                         <i class="fa-solid fa-chair me-1"></i> <?= htmlspecialchars($qr_meja_kode); ?>
                     </span>
                 </div>
@@ -615,38 +615,40 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
 
 <!-- Modal Pilihan Varian & Catatan -->
 <div class="modal fade" id="modalOption" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
             <form method="POST" action="index.php">
                 <input type="hidden" name="id_menu" id="modalIdMenu">
                 <input type="hidden" name="nama_pemesan" id="modalHiddenNama">
                 <input type="hidden" name="no_meja" id="modalHiddenMeja">
                 
-                <div class="modal-header border-bottom px-4 py-3 bg-white">
-                    <div class="d-flex align-items-center gap-2">
-                        <img src="logo-kopi-iye.jpg" alt="Kopi Iye" style="width: 30px; height: 30px; border-radius: 8px;">
-                        <div>
-                            <h6 class="modal-title fw-bold m-0 text-dark" id="modalNamaMenu">Pilih Varian &amp; Catatan</h6>
-                            <small class="text-muted" style="font-size: 0.72rem;">Sesuaikan pesanan kamu</small>
+                <div class="modal-header border-bottom px-3 px-sm-4 py-3 bg-white">
+                    <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1 pe-2">
+                        <img src="logo-kopi-iye.jpg" alt="Kopi Iye" class="flex-shrink-0" style="width: 30px; height: 30px; border-radius: 8px;">
+                        <div class="min-w-0">
+                            <h6 class="modal-title fw-bold m-0 text-dark text-break" id="modalNamaMenu">Pilih Varian &amp; Catatan</h6>
+                            <small class="text-muted d-block text-truncate" style="font-size: 0.72rem;">Sesuaikan pesanan kamu</small>
                         </div>
                     </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <button type="button" class="btn-close flex-shrink-0" data-bs-dismiss="modal"></button>
                 </div>
 
-                <div class="modal-body p-4">
+                <div class="modal-body p-3 p-sm-4">
                     <div id="boxSuhu" class="mb-3">
                         <label class="field-label-clean mb-2">Pilih Penyajian (Varian)</label>
                         <div class="d-flex gap-2">
                             <div class="variant-radio-card">
                                 <input type="radio" name="varian" id="varIce" value="Ice">
                                 <label class="variant-radio-label" for="varIce">
-                                    <i class="fa-solid fa-snowflake"></i> Ice (Dingin)
+                                    <i class="fa-solid fa-snowflake"></i>
+                                    <span>Ice <span class="d-none d-sm-inline">(Dingin)</span></span>
                                 </label>
                             </div>
                             <div class="variant-radio-card">
                                 <input type="radio" name="varian" id="varHot" value="Hot">
                                 <label class="variant-radio-label" for="varHot">
-                                    <i class="fa-solid fa-mug-hot"></i> Hot (Hangat)
+                                    <i class="fa-solid fa-mug-hot"></i>
+                                    <span>Hot <span class="d-none d-sm-inline">(Hangat)</span></span>
                                 </label>
                             </div>
                         </div>
@@ -678,7 +680,7 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                     </div>
                 </div>
 
-                <div class="modal-footer border-0 px-4 pb-4 pt-0">
+                <div class="modal-footer border-0 px-3 px-sm-4 pb-3 pb-sm-4 pt-0">
                     <button type="submit" name="add_cart_submit" class="btn-primary-red">
                         <i class="fa-solid fa-plus"></i>
                         <span>Tambahkan ke Order Detail</span>

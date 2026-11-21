@@ -40,6 +40,12 @@
     box-sizing: border-box;
 }
 
+html,
+body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
 body {
     background-color: var(--bg-canvas);
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -359,6 +365,8 @@ body.sidebar-collapsed .topbar-expand-btn {
     display: flex;
     align-items: center;
     gap: 12px;
+    min-width: 0;
+    flex: 1;
 }
 
 .topbar-page-title {
@@ -367,6 +375,9 @@ body.sidebar-collapsed .topbar-expand-btn {
     color: var(--text-primary);
     margin: 0;
     letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .topbar-subtitle-pill {
@@ -377,12 +388,17 @@ body.sidebar-collapsed .topbar-expand-btn {
     font-weight: 700;
     padding: 3px 10px;
     border-radius: 20px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 240px;
 }
 
 .topbar-right {
     display: flex;
     align-items: center;
     gap: 10px;
+    flex-shrink: 0;
 }
 
 .topbar-icon-btn {
@@ -622,6 +638,7 @@ body.sidebar-collapsed .topbar-expand-btn {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     position: relative;
     z-index: 1;
 }
@@ -630,12 +647,17 @@ body.sidebar-collapsed .topbar-expand-btn {
     font-size: 0.76rem;
     font-weight: 600;
     color: var(--text-muted);
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .card-meta-right {
     display: flex;
     align-items: center;
     gap: 6px;
+    flex-shrink: 0;
 }
 
 .stock-pill-mini {
@@ -701,9 +723,14 @@ body.sidebar-collapsed .topbar-expand-btn {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 8px;
+    gap: 10px;
     position: relative;
     z-index: 1;
+}
+
+.card-bottom-info > div {
+    flex: 1;
+    min-width: 0;
 }
 
 .card-title-menu {
@@ -711,15 +738,23 @@ body.sidebar-collapsed .topbar-expand-btn {
     font-weight: 700;
     color: var(--text-primary);
     margin: 0 0 2px;
-    line-height: 1.25;
+    line-height: 1.3;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
 .card-desc-menu {
     font-size: 0.73rem;
     color: var(--text-muted);
     margin: 0 0 5px;
+    overflow-wrap: break-word;
+    word-break: break-word;
     display: -webkit-box;
-    -webkit-line-clamp: 1;
+    -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
@@ -907,17 +942,23 @@ body.sidebar-collapsed .topbar-expand-btn {
     font-size: 0.85rem;
     font-weight: 700;
     color: var(--text-primary);
-    line-height: 1.25;
+    line-height: 1.3;
     margin-bottom: 2px;
+    overflow-wrap: break-word;
+    word-break: break-word;
 }
 
 .order-item-note {
     font-size: 0.72rem;
     color: var(--text-muted);
     display: flex;
-    align-items: center;
-    gap: 5px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 4px;
     margin-bottom: 3px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .order-item-price {
@@ -1074,8 +1115,14 @@ body.sidebar-collapsed .topbar-expand-btn {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
     box-shadow: var(--shadow-xs);
     height: 100%;
+}
+
+.kpi-card-modern > div:first-child {
+    min-width: 0;
+    flex: 1;
 }
 
 .kpi-label {
@@ -1093,6 +1140,8 @@ body.sidebar-collapsed .topbar-expand-btn {
     color: var(--text-primary);
     margin: 0;
     line-height: 1.2;
+    overflow-wrap: break-word;
+    word-break: break-word;
 }
 
 .kpi-icon-box {
@@ -1125,6 +1174,7 @@ body.sidebar-collapsed .topbar-expand-btn {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 12px;
     background: #FFFFFF;
 }
@@ -1137,6 +1187,9 @@ body.sidebar-collapsed .topbar-expand-btn {
     display: flex;
     align-items: center;
     gap: 9px;
+    min-width: 0;
+    overflow-wrap: break-word;
+    word-break: break-word;
 }
 
 .saas-card-title i {
@@ -1165,6 +1218,7 @@ body.sidebar-collapsed .topbar-expand-btn {
 .note-chip {
     display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 4px;
     background: var(--brand-red-soft);
     color: var(--brand-red);
@@ -1174,6 +1228,11 @@ body.sidebar-collapsed .topbar-expand-btn {
     padding: 2px 8px;
     border-radius: 6px;
     margin-top: 3px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    text-align: left;
 }
 
 /* Modern Table Styling */
@@ -1339,32 +1398,6 @@ body.sidebar-collapsed .topbar-expand-btn {
     display: block;
 }
 
-/* Responsive Breakpoints */
-@media (max-width: 991.98px) {
-    .app-sidebar {
-        transform: translateX(-100%);
-    }
-    .app-sidebar.mobile-open {
-        transform: translateX(0);
-    }
-    .app-main {
-        margin-left: 0 !important;
-    }
-    .app-topbar {
-        padding: 0 16px;
-    }
-    .app-content {
-        padding: 16px 16px 90px;
-    }
-    .order-detail-panel {
-        position: static;
-        margin-top: 12px;
-    }
-    .mobile-cart-bar.has-items {
-        display: flex;
-    }
-}
-
 /* Toast Notification Animation */
 @keyframes slideInToastRight {
     from {
@@ -1402,6 +1435,9 @@ body.qr-customer-mode .app-main {
     font-size: 0.78rem;
     font-weight: 800;
     letter-spacing: 0.01em;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
 }
 
 .qr-welcome-banner {
@@ -1497,6 +1533,254 @@ body.qr-customer-mode .app-main {
     border-radius: 8px;
     max-width: 100%;
     height: auto !important;
+}
+
+/* ==========================================================================
+   RESPONSIVE BREAKPOINTS (TABLET & MOBILE)
+   ========================================================================== */
+
+@media (max-width: 991.98px) {
+    .app-sidebar {
+        transform: translateX(-100%);
+    }
+    .app-sidebar.mobile-open {
+        transform: translateX(0);
+    }
+    .app-main {
+        margin-left: 0 !important;
+    }
+    .app-topbar {
+        padding: 0 14px;
+        gap: 8px;
+    }
+    .app-content {
+        padding: 16px 14px 92px;
+    }
+    .order-detail-panel {
+        position: static;
+        margin-top: 12px;
+    }
+    .mobile-cart-bar.has-items {
+        display: flex;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .catalog-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+    .category-pills-wrap {
+        width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+    }
+    .category-pills-wrap::-webkit-scrollbar {
+        display: none;
+    }
+    .cat-pill {
+        flex-shrink: 0;
+        white-space: nowrap;
+        padding: 7px 13px;
+        font-size: 0.78rem;
+    }
+    .toolbar-search-group {
+        width: 100%;
+        flex-wrap: nowrap;
+    }
+    .toolbar-search-group .search-box-modern,
+    .catalog-toolbar .search-box-modern,
+    .saas-card-header .search-box-modern {
+        flex: 1 1 auto;
+        min-width: 0 !important;
+        width: 100%;
+    }
+    .select-modern-filter {
+        flex-shrink: 0;
+        max-width: 138px;
+        font-size: 0.78rem;
+        padding: 0 24px 0 10px;
+    }
+    .saas-card-header {
+        padding: 14px 16px;
+    }
+    .table-responsive {
+        -webkit-overflow-scrolling: touch;
+    }
+    .table-saas thead th {
+        padding: 10px 12px;
+        font-size: 0.68rem;
+        white-space: nowrap;
+    }
+    .table-saas tbody td {
+        padding: 11px 12px;
+        font-size: 0.82rem;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .app-topbar {
+        height: 58px;
+        padding: 0 12px;
+        gap: 6px;
+    }
+    .topbar-left {
+        gap: 8px;
+    }
+    .topbar-right {
+        gap: 6px;
+    }
+    .topbar-page-title {
+        font-size: 0.94rem;
+    }
+    .brand-link {
+        gap: 8px;
+        min-width: 0;
+    }
+    .brand-logo-box {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+    }
+    .brand-title {
+        font-size: 0.92rem;
+        white-space: nowrap;
+    }
+    .topbar-icon-btn {
+        width: 34px;
+        height: 34px;
+    }
+    .qr-table-pill-top {
+        padding: 4px 9px;
+        font-size: 0.72rem;
+        gap: 5px;
+        max-width: 115px;
+    }
+    .qr-welcome-banner {
+        padding: 14px 16px;
+        border-radius: 16px;
+        gap: 12px;
+    }
+    .qr-welcome-icon {
+        width: 40px;
+        height: 40px;
+        font-size: 1.1rem;
+        border-radius: 12px;
+    }
+    .qr-welcome-banner h5 {
+        font-size: 1rem;
+    }
+    .qr-locked-table-box {
+        padding: 10px 12px;
+        flex-wrap: wrap;
+    }
+    .app-content {
+        padding: 14px 12px 92px;
+    }
+    .tave-product-card {
+        padding: 14px;
+        border-radius: 16px;
+    }
+    .card-visual-stage {
+        height: 112px;
+        margin: 4px 0 8px;
+    }
+    .card-visual-stage svg {
+        width: 100px;
+        height: 100px;
+    }
+    .card-title-menu {
+        font-size: 0.92rem;
+    }
+    .card-price-menu {
+        font-size: 0.88rem;
+    }
+    .order-detail-panel {
+        padding: 16px;
+        border-radius: 16px;
+    }
+    .order-panel-header {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .order-item-row {
+        gap: 9px;
+    }
+    .order-item-thumb {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+    }
+    .order-item-thumb svg {
+        width: 32px;
+        height: 32px;
+    }
+    .order-item-name {
+        font-size: 0.82rem;
+    }
+    .variant-radio-label {
+        padding: 10px 8px;
+        font-size: 0.82rem;
+        gap: 6px;
+        text-align: center;
+    }
+    .note-preset-chip {
+        font-size: 0.72rem;
+        padding: 5px 10px;
+    }
+    .kpi-card-modern {
+        padding: 14px 16px;
+        border-radius: 16px;
+    }
+    .kpi-value {
+        font-size: 1.16rem;
+    }
+    .kpi-icon-box {
+        width: 40px;
+        height: 40px;
+        font-size: 1rem;
+    }
+    .queue-ticket-card,
+    .qr-table-card {
+        padding: 14px;
+        border-radius: 16px;
+    }
+    .mobile-cart-bar {
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        padding: 11px 14px;
+        gap: 8px;
+    }
+    .modal-dialog {
+        margin: 12px auto !important;
+        max-width: calc(100% - 24px) !important;
+    }
+    .modal-content {
+        max-height: calc(100vh - 24px);
+        overflow-y: auto;
+    }
+}
+
+@media (max-width: 380px) {
+    .qr-table-pill-top {
+        max-width: 92px;
+        font-size: 0.68rem;
+        padding: 4px 8px;
+    }
+    .brand-link {
+        gap: 6px;
+    }
+    .brand-title {
+        font-size: 0.86rem;
+    }
+    .mobile-cart-bar {
+        font-size: 0.78rem;
+    }
 }
 
 /* Print-only QR Tent Card Sheet */

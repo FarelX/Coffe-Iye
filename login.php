@@ -48,7 +48,7 @@ $cur_shift_login = function_exists('kopi_iye_get_shift_aktif') ? kopi_iye_get_sh
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="style.css" rel="stylesheet">
+    <link href="style.css?v=<?= filemtime('style.css'); ?>" rel="stylesheet">
     <style>
         body.login-canvas {
             min-height: 100vh;
@@ -155,6 +155,21 @@ $cur_shift_login = function_exists('kopi_iye_get_shift_aktif') ? kopi_iye_get_sh
         .btn-eye-toggle:hover {
             color: var(--text-primary);
             background: var(--bg-muted);
+        }
+
+        @media (max-width: 575.98px) {
+            body.login-canvas {
+                padding: 16px 12px;
+            }
+            .login-card-modern {
+                padding: 26px 20px 22px;
+                border-radius: 20px;
+            }
+            .login-logo-badge {
+                width: 60px;
+                height: 60px;
+                border-radius: 16px;
+            }
         }
     </style>
 </head>

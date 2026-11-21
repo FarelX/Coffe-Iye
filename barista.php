@@ -249,10 +249,10 @@ function render_barista_cards_html($antrean_list) {
                 <div class="queue-ticket-card" style="border-width: 2px; border-color: <?= $status_b === 'diproses' ? '#F59E0B' : '#FECDD3'; ?>;">
                     <div>
                         <!-- Top Ticket Header -->
-                        <div class="d-flex justify-content-between align-items-start pb-2 mb-2 border-bottom">
-                            <div>
+                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 pb-2 mb-2 border-bottom">
+                            <div class="min-w-0 flex-grow-1">
                                 <div class="d-flex align-items-center gap-2">
-                                    <h6 class="fw-extrabold m-0" style="font-size: 0.98rem; color: var(--text-primary);">
+                                    <h6 class="fw-extrabold m-0 text-break" style="font-size: 0.96rem; color: var(--text-primary);">
                                         <i class="fa-solid <?= strpos(strtolower($meja_name), 'takeaway') !== false ? 'fa-bag-shopping' : 'fa-chair'; ?> me-1 text-danger"></i>
                                         <?= htmlspecialchars($meja_name); ?>
                                     </h6>
@@ -326,7 +326,7 @@ function render_barista_cards_html($antrean_list) {
                             </div>
                         </div>
 
-                        <div class="d-flex gap-2">
+                        <div class="d-flex flex-wrap gap-2">
                             <?php if ($status_b !== 'diproses'): ?>
                             <form method="POST" action="barista.php" class="flex-fill">
                                 <input type="hidden" name="meja_antrean" value="<?= htmlspecialchars($meja_name); ?>">
@@ -387,7 +387,7 @@ if (isset($_GET['ajax_cards'])) {
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="style.css" rel="stylesheet">
+    <link href="style.css?v=<?= filemtime('style.css'); ?>" rel="stylesheet">
 </head>
 <body>
 
@@ -399,9 +399,9 @@ if (isset($_GET['ajax_cards'])) {
     <div class="app-main">
         <?php 
         $extra_btn = '
-            <button type="button" class="btn btn-sm fw-bold rounded-3 px-3 py-1 d-inline-flex align-items-center gap-2" style="background: var(--brand-red-soft); color: var(--brand-red); border: 1px solid var(--brand-red-border); font-size: 0.78rem;" onclick="playKopiIyeBell(\'Tes suara notifikasi Barista dan Dapur Kopi Iye aktif\')">
+            <button type="button" class="btn btn-sm fw-bold rounded-3 px-2 px-sm-3 py-1 d-inline-flex align-items-center gap-2 flex-shrink-0" style="background: var(--brand-red-soft); color: var(--brand-red); border: 1px solid var(--brand-red-border); font-size: 0.78rem;" onclick="playKopiIyeBell(\'Tes suara notifikasi Barista dan Dapur Kopi Iye aktif\')" title="Tes Suara Notifikasi">
                 <i class="fa-solid fa-volume-high"></i>
-                <span>Tes Suara Notif</span>
+                <span class="d-none d-sm-inline">Tes Suara Notif</span>
             </button>
         ';
         kopi_iye_topbar('Barista & Dapur', 'Kitchen & Barista Display', $open_count, $extra_btn); 

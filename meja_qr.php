@@ -153,7 +153,7 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="style.css" rel="stylesheet">
+    <link href="style.css?v=<?= filemtime('style.css'); ?>" rel="stylesheet">
 </head>
 <body>
 
@@ -242,11 +242,11 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                             <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width: 44px; height: 44px; background: var(--brand-red); color: #FFFFFF; font-size: 1.15rem; box-shadow: 0 6px 14px rgba(235,31,42,0.25);">
                                 <i class="fa-solid fa-wifi"></i>
                             </div>
-                            <div>
+                            <div class="min-w-0 flex-grow-1">
                                 <div class="fw-extrabold text-dark" style="font-size: 0.9rem; font-weight: 800;">
                                     Alamat URL Tujuan QR Code
                                 </div>
-                                <div class="text-muted" style="font-size: 0.74rem;">
+                                <div class="text-muted text-break" style="font-size: 0.74rem;">
                                     Agar bisa di-scan langsung pakai HP saat demo di Wi-Fi yang sama, ganti <code>localhost</code> dengan IP LAN laptop kamu (misal <code>http://192.168.1.10/coffe_iye</code>).
                                 </div>
                             </div>
