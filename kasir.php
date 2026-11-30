@@ -16,11 +16,12 @@ if (isset($_GET['clear_cart'])) {
     exit;
 }
 
-// 0. Aksi Simpan / Ganti Shift & Nama Kasir Aktif
+// 0. Aksi Simpan / Ganti Shift Aktif (Nama kasir otomatis sesuai akun yang login)
 if (isset($_POST['simpan_shift_kasir'])) {
     $shift_pilih = trim($_POST['shift_nama'] ?? 'Shift 1 (Pagi)');
-    $kasir_input = trim($_POST['nama_kasir'] ?? 'Kasir');
-    kopi_iye_set_shift_aktif($koneksi, $shift_pilih, $kasir_input);
+    $cur_shift = kopi_iye_get_shift_aktif($koneksi);
+    $kasir_login = !empty($_SESSION['nama_admin']) ? trim((string)$_SESSION['nama_admin']) : $cur_shift['nama_kasir'];
+    kopi_iye_set_shift_aktif($koneksi, $shift_pilih, $kasir_login);
     header("Location: kasir.php?shift_updated=1");
     exit;
 }
@@ -282,12 +283,12 @@ if (isset($_POST['proses_antrean'])) {
     exit;
 }
 
-// 5. Aksi TUTUP PEMBUKUAN SHIFT (CLOSING KASIR DENGAN NAMA KASIR & SHIFT)
+// 5. Aksi TUTUP PEMBUKUAN SHIFT (CLOSING KASIR DENGAN NAMA KASIR SESUAI AKUN LOGIN & SHIFT)
 if (isset($_POST['tutup_pembukuan'])) {
     $shift_ditutup = mysqli_real_escape_string($koneksi, trim($_POST['shift_tutup'] ?? $shift_aktif['shift_nama']));
-    $nama_kasir_tutup = mysqli_real_escape_string($koneksi, trim($_POST['nama_kasir_tutup'] ?? $shift_aktif['nama_kasir']));
+    $nama_kasir_raw = !empty($_SESSION['nama_admin']) ? trim((string)$_SESSION['nama_admin']) : $shift_aktif['nama_kasir'];
+    $nama_kasir_tutup = mysqli_real_escape_string($koneksi, $nama_kasir_raw);
     $shift_berikutnya = trim($_POST['shift_berikutnya'] ?? '');
-    $nama_kasir_berikutnya = trim($_POST['nama_kasir_berikutnya'] ?? '');
 
     $q_closing_stat = mysqli_query($koneksi, "SELECT SUM(total_harga) as omzet, SUM(qty) as item_terjual, COUNT(DISTINCT no_meja) as total_order 
                                               FROM pesanan WHERE status_closing = 'closed'");
@@ -315,12 +316,9 @@ if (isset($_POST['tutup_pembukuan'])) {
             mysqli_query($koneksi, "UPDATE pesanan SET status_closing = 'archived' WHERE status_closing = 'closed'");
         }
 
-        // Jika diisi petugas shift berikutnya (misal dari Shift Pagi ganti ke Shift Sore), otomatis aktifkan shift baru
-        if ($nama_kasir_berikutnya !== '') {
-            $next_s = $shift_berikutnya !== '' ? $shift_berikutnya : 'Shift 2 (Sore)';
-            kopi_iye_set_shift_aktif($koneksi, $next_s, $nama_kasir_berikutnya);
-        } elseif ($shift_berikutnya !== '') {
-            kopi_iye_set_shift_aktif($koneksi, $shift_berikutnya, $nama_kasir_tutup);
+        // Jika dipilih shift berikutnya, aktifkan shift baru dengan nama kasir akun saat ini
+        if ($shift_berikutnya !== '') {
+            kopi_iye_set_shift_aktif($koneksi, $shift_berikutnya, $nama_kasir_raw);
         }
 
         echo "<script>alert('Pembukuan $shift_ditutup (Kasir: $nama_kasir_tutup) berhasil ditutup pada $tgl_now WIB!'); window.location='kasir.php';</script>";
@@ -420,16 +418,16 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
             <div class="alert alert-success border-0 rounded-4 shadow-sm d-flex align-items-center justify-content-between py-2 px-3 mb-3 small fw-semibold">
                 <div>
                     <i class="fa-solid fa-circle-check me-1 text-success"></i>
-                    Shift &amp; Petugas Kasir Aktif berhasil disimpan: <strong><?= htmlspecialchars($shift_aktif['nama_kasir']); ?></strong> (<strong><?= htmlspecialchars($shift_aktif['shift_nama']); ?></strong>) — Nama ini otomatis tercetak di Struk Pembelian &amp; Pembukuan.
+                    Shift operasional berhasil diperbarui ke <strong><?= htmlspecialchars($shift_aktif['shift_nama']); ?></strong> (Kasir: <strong><?= htmlspecialchars($shift_aktif['nama_kasir']); ?></strong>) — otomatis tercetak di Struk Pembelian &amp; Pembukuan.
                 </div>
                 <a href="kasir.php" class="btn-close" style="font-size: 0.7rem;"></a>
             </div>
             <?php endif; ?>
 
-            <!-- PANEL KHUSUS PILIH SHIFT & NAMA KASIR YANG MELAYANI -->
+            <!-- PANEL PILIH SHIFT KASIR (NAMA KASIR OTOMATIS SESUAI AKUN LOGIN) -->
             <div class="saas-card mb-3 p-3" id="panelShiftKasir" style="background: linear-gradient(90deg, #FFF1F2 0%, #FFFFFF 65%); border: 1.5px solid var(--brand-red-border);">
                 <form method="POST" action="kasir.php" class="row g-2 align-items-center">
-                    <div class="col-xl-4 col-lg-12">
+                    <div class="col-xl-6 col-lg-12">
                         <div class="d-flex align-items-center gap-3">
                             <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width: 44px; height: 44px; background: var(--brand-red); color: #FFFFFF; font-size: 1.1rem; box-shadow: 0 6px 14px rgba(235,31,42,0.25);">
                                 <i class="fa-solid fa-id-badge"></i>
@@ -439,13 +437,13 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
                                     Kasir Melayani: <span style="color: var(--brand-red);"><?= htmlspecialchars($shift_aktif['nama_kasir']); ?></span>
                                 </div>
                                 <div class="text-muted" style="font-size: 0.75rem;">
-                                    Aktif di <strong><?= htmlspecialchars($shift_aktif['shift_nama']); ?></strong> • Bisa diganti kapan saja di kanan ini &rarr;
+                                    Aktif di <strong><?= htmlspecialchars($shift_aktif['shift_nama']); ?></strong> • Nama kasir &amp; struk otomatis mengikuti akun login
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="col-xl-3 col-md-4">
+                    <div class="col-xl-4 col-md-8">
                         <label class="field-label-clean mb-1" style="font-size: 0.7rem;">Pilih Shift Kasir</label>
                         <select name="shift_nama" class="select-clean fw-bold" style="height: 40px; font-size: 0.83rem;">
                             <?php 
@@ -458,14 +456,9 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
                         </select>
                     </div>
 
-                    <div class="col-xl-3 col-md-5">
-                        <label class="field-label-clean mb-1" style="font-size: 0.7rem;">Nama Kasir (Tampil di Struk)</label>
-                        <input type="text" name="nama_kasir" class="input-clean fw-bold" style="height: 40px; font-size: 0.83rem;" value="<?= htmlspecialchars($shift_aktif['nama_kasir']); ?>" placeholder="Ketik nama kasir pagi / sore..." required>
-                    </div>
-
-                    <div class="col-xl-2 col-md-3 d-flex align-items-end">
+                    <div class="col-xl-2 col-md-4 d-flex align-items-end">
                         <button type="submit" name="simpan_shift_kasir" class="btn-primary-red py-2 px-3 w-100 mt-1 mt-md-3" style="height: 40px; font-size: 0.82rem;">
-                            <i class="fa-solid fa-user-check"></i>
+                            <i class="fa-solid fa-clock"></i>
                             <span>Simpan Shift</span>
                         </button>
                     </div>
@@ -742,7 +735,7 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
                                     <strong class="text-danger ms-1"><?= htmlspecialchars($shift_aktif['nama_kasir']); ?></strong>
                                     <span class="text-muted">(<?= htmlspecialchars($shift_aktif['shift_nama']); ?>)</span>
                                 </div>
-                                <a href="#panelShiftKasir" class="text-danger fw-bold text-decoration-none" title="Ubah Shift & Nama Kasir">Ganti</a>
+                                <a href="#panelShiftKasir" class="text-danger fw-bold text-decoration-none" title="Ubah Shift Operasional">Ganti Shift</a>
                             </div>
 
                             <!-- Detail Item -->
@@ -1014,30 +1007,27 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
                     </div>
 
                     <div class="mb-3">
-                        <label class="field-label-clean">Nama Kasir Penanggung Jawab Shift Ini</label>
-                        <input type="text" name="nama_kasir_tutup" class="input-clean fw-bold" value="<?= htmlspecialchars($shift_aktif['nama_kasir']); ?>" placeholder="Nama kasir yang menutup shift..." required>
+                        <label class="field-label-clean">Kasir Penanggung Jawab Shift Ini</label>
+                        <div class="p-2 px-3 rounded-3 d-flex align-items-center justify-content-between" style="background: #FAFAFB; border: 1px solid var(--border-default);">
+                            <span class="fw-bold text-dark"><i class="fa-solid fa-id-badge text-danger me-2"></i><?= htmlspecialchars($shift_aktif['nama_kasir']); ?></span>
+                            <span class="badge rounded-pill" style="background: var(--brand-red-soft); color: var(--brand-red); font-size: 0.7rem;">Sesuai Akun Login</span>
+                        </div>
                     </div>
 
                     <div class="p-3 rounded-3 mt-3" style="background: #FFF1F2; border: 1px dashed #FECDD3;">
                         <div class="fw-bold text-danger small mb-2">
                             <i class="fa-solid fa-right-left me-1"></i> Pergantian ke Shift Berikutnya (Opsional)
                         </div>
-                        <div class="row g-2">
-                            <div class="col-sm-6">
-                                <label class="field-label-clean" style="font-size: 0.72rem;">Shift Selanjutnya</label>
-                                <?php
-                                $default_next_shift = ($shift_aktif['shift_nama'] === 'Shift 1 (Pagi)') ? 'Shift 2 (Sore)' : (($shift_aktif['shift_nama'] === 'Shift 2 (Sore)') ? 'Shift 3 (Malam)' : 'Shift 1 (Pagi)');
-                                ?>
-                                <select name="shift_berikutnya" class="select-clean fw-bold" style="height: 36px; font-size: 0.8rem;">
-                                    <?php foreach ($opsi_shift_t as $osn): ?>
-                                        <option value="<?= htmlspecialchars($osn); ?>" <?= ($default_next_shift === $osn) ? 'selected' : ''; ?>><?= htmlspecialchars($osn); ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                            <div class="col-sm-6">
-                                <label class="field-label-clean" style="font-size: 0.72rem;">Nama Kasir Shift Berikutnya</label>
-                                <input type="text" name="nama_kasir_berikutnya" class="input-clean fw-bold" style="height: 36px; font-size: 0.8rem;" placeholder="Contoh: Nama kasir sore...">
-                            </div>
+                        <div>
+                            <label class="field-label-clean" style="font-size: 0.72rem;">Shift Selanjutnya</label>
+                            <?php
+                            $default_next_shift = ($shift_aktif['shift_nama'] === 'Shift 1 (Pagi)') ? 'Shift 2 (Sore)' : (($shift_aktif['shift_nama'] === 'Shift 2 (Sore)') ? 'Shift 3 (Malam)' : 'Shift 1 (Pagi)');
+                            ?>
+                            <select name="shift_berikutnya" class="select-clean fw-bold" style="height: 38px; font-size: 0.82rem;">
+                                <?php foreach ($opsi_shift_t as $osn): ?>
+                                    <option value="<?= htmlspecialchars($osn); ?>" <?= ($default_next_shift === $osn) ? 'selected' : ''; ?>><?= htmlspecialchars($osn); ?></option>
+                                <?php endforeach; ?>
+                            </select>
                         </div>
                     </div>
                 </div>

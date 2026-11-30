@@ -12,21 +12,22 @@ $error = "";
 if (isset($_POST['login'])) {
     $username = mysqli_real_escape_string($koneksi, trim($_POST['username'] ?? ''));
     $password = mysqli_real_escape_string($koneksi, $_POST['password'] ?? '');
-    $shift_login = trim($_POST['shift_kasir'] ?? 'Shift 1 (Pagi)');
-    $nama_kasir_custom = trim($_POST['nama_kasir_shift'] ?? '');
 
     $query  = "SELECT * FROM users WHERE username = '$username' AND password = '$password'";
     $result = mysqli_query($koneksi, $query);
 
     if (mysqli_num_rows($result) === 1) {
         $row = mysqli_fetch_assoc($result);
-        $nama_final = ($nama_kasir_custom !== '') ? $nama_kasir_custom : $row['nama_lengkap'];
+        $nama_final = !empty(trim((string)($row['nama_lengkap'] ?? ''))) ? trim($row['nama_lengkap']) : $row['username'];
 
         $_SESSION['admin_logged_in'] = true;
+        $_SESSION['user_id']         = $row['id_user'] ?? null;
+        $_SESSION['role']            = $row['role'] ?? 'Kasir';
         $_SESSION['nama_admin']      = $nama_final;
 
         if (function_exists('kopi_iye_set_shift_aktif')) {
-            kopi_iye_set_shift_aktif($koneksi, $shift_login, $nama_final);
+            $cur_shift = function_exists('kopi_iye_get_shift_aktif') ? kopi_iye_get_shift_aktif($koneksi) : ['shift_nama' => 'Shift 1 (Pagi)'];
+            kopi_iye_set_shift_aktif($koneksi, $cur_shift['shift_nama'], $nama_final);
         }
         
         header("Location: kasir.php");
@@ -35,8 +36,6 @@ if (isset($_POST['login'])) {
         $error = "Username atau password salah!";
     }
 }
-
-$cur_shift_login = function_exists('kopi_iye_get_shift_aktif') ? kopi_iye_get_shift_aktif($koneksi) : ['shift_nama' => 'Shift 1 (Pagi)', 'nama_kasir' => ''];
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -202,7 +201,7 @@ $cur_shift_login = function_exists('kopi_iye_get_shift_aktif') ? kopi_iye_get_sh
                     </div>
                 </div>
 
-                <div class="mb-3">
+                <div class="mb-4">
                     <label class="field-label-clean">Password</label>
                     <div class="input-icon-wrap">
                         <i class="fa-solid fa-lock left-icon"></i>
@@ -210,24 +209,6 @@ $cur_shift_login = function_exists('kopi_iye_get_shift_aktif') ? kopi_iye_get_sh
                         <button type="button" class="btn-eye-toggle" onclick="togglePass()" title="Tampilkan Password">
                             <i class="fa-regular fa-eye" id="eyeIcon"></i>
                         </button>
-                    </div>
-                </div>
-
-                <div class="p-3 rounded-4 mb-4" style="background: #FFF1F2; border: 1px solid #FECDD3;">
-                    <div class="small fw-extrabold text-danger mb-2" style="font-size: 0.75rem; letter-spacing: 0.02em;">
-                        <i class="fa-solid fa-id-badge me-1"></i> PILIH SHIFT &amp; NAMA KASIR (UNTUK STRUK)
-                    </div>
-                    <div class="mb-2">
-                        <label class="field-label-clean" style="font-size: 0.74rem;">Shift Operasional</label>
-                        <select name="shift_kasir" class="select-clean fw-bold" style="height: 42px;">
-                            <option value="Shift 1 (Pagi)" <?= ($cur_shift_login['shift_nama'] === 'Shift 1 (Pagi)') ? 'selected' : ''; ?>>☀️ Shift 1 (Pagi)</option>
-                            <option value="Shift 2 (Sore)" <?= ($cur_shift_login['shift_nama'] === 'Shift 2 (Sore)') ? 'selected' : ''; ?>>🌤️ Shift 2 (Sore)</option>
-                            <option value="Shift 3 (Malam)" <?= ($cur_shift_login['shift_nama'] === 'Shift 3 (Malam)') ? 'selected' : ''; ?>>🌙 Shift 3 (Malam)</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="field-label-clean" style="font-size: 0.74rem;">Nama Kasir yang Melayani (Tampil di Struk)</label>
-                        <input type="text" name="nama_kasir_shift" class="input-clean fw-bold" style="height: 42px;" placeholder="Contoh: Farel / Andi (Kosongkan = sesuai akun)">
                     </div>
                 </div>
 

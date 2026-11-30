@@ -158,17 +158,19 @@ if (!function_exists('kopi_iye_base_url')) {
 
 if (!function_exists('kopi_iye_get_shift_aktif')) {
     function kopi_iye_get_shift_aktif($koneksi) {
+        $nama_session = !empty($_SESSION['nama_admin']) ? trim((string)$_SESSION['nama_admin']) : '';
         $q = @mysqli_query($koneksi, "SELECT * FROM shift_aktif WHERE id = 1 LIMIT 1");
         if ($q && ($r = mysqli_fetch_assoc($q))) {
+            $nama_db = !empty($r['nama_kasir']) ? $r['nama_kasir'] : 'Kasir Pagi';
             return [
                 'shift_nama' => !empty($r['shift_nama']) ? $r['shift_nama'] : 'Shift 1 (Pagi)',
-                'nama_kasir' => !empty($r['nama_kasir']) ? $r['nama_kasir'] : (!empty($_SESSION['nama_admin']) ? $_SESSION['nama_admin'] : 'Kasir Pagi'),
+                'nama_kasir' => ($nama_session !== '') ? $nama_session : $nama_db,
                 'updated_at' => $r['updated_at'] ?? date('Y-m-d H:i:s')
             ];
         }
         return [
             'shift_nama' => $_SESSION['shift_nama_aktif'] ?? 'Shift 1 (Pagi)',
-            'nama_kasir' => $_SESSION['nama_kasir_aktif'] ?? ($_SESSION['nama_admin'] ?? 'Kasir Pagi'),
+            'nama_kasir' => ($nama_session !== '') ? $nama_session : ($_SESSION['nama_kasir_aktif'] ?? 'Kasir Pagi'),
             'updated_at' => date('Y-m-d H:i:s')
         ];
     }

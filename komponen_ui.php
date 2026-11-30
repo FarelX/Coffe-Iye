@@ -129,7 +129,7 @@ if (!function_exists('kopi_iye_sidebar')) {
                     </a>
                 <?php endif; ?>
 
-                <a href="kasir.php#panelShiftKasir" class="sidebar-profile-card text-decoration-none" title="Klik untuk atur Shift & Nama Kasir">
+                <a href="kasir.php#panelShiftKasir" class="sidebar-profile-card text-decoration-none" title="Klik untuk atur Shift Operasional">
                     <div class="profile-avatar">
                         <img src="logo-kopi-iye.jpg" alt="Kopi Iye">
                     </div>
@@ -137,7 +137,7 @@ if (!function_exists('kopi_iye_sidebar')) {
                         <div class="profile-name">Kasir: <?= htmlspecialchars($admin_name); ?></div>
                         <div class="profile-role"><?= htmlspecialchars($admin_sub); ?></div>
                     </div>
-                    <i class="fa-solid fa-user-pen text-muted" style="font-size: 0.75rem;"></i>
+                    <i class="fa-solid fa-clock text-muted" style="font-size: 0.75rem;"></i>
                 </a>
             </div>
         </aside>
