@@ -1,5 +1,6 @@
 <?php
 date_default_timezone_set('Asia/Jakarta');
+mysqli_report(MYSQLI_REPORT_OFF);
 
 $host = "localhost";
 $user = "root";
@@ -21,7 +22,7 @@ if (!function_exists('kopi_iye_ensure_schema')) {
         // 1. Tabel shift_aktif untuk menyimpan sesi shift & nama kasir yang sedang bertugas
         @mysqli_query($koneksi, "CREATE TABLE IF NOT EXISTS shift_aktif (
             id INT PRIMARY KEY,
-            shift_nama VARCHAR(60) NOT NULL DEFAULT 'Shift 1 (Pagi)',
+            shift_nama VARCHAR(60) NOT NULL DEFAULT 'Shift 1 (08:00 - 16:00)',
             nama_kasir VARCHAR(100) NOT NULL DEFAULT 'Kasir Pagi',
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )");
@@ -29,7 +30,10 @@ if (!function_exists('kopi_iye_ensure_schema')) {
         $cek_shift = @mysqli_query($koneksi, "SELECT id FROM shift_aktif WHERE id = 1");
         if ($cek_shift && mysqli_num_rows($cek_shift) == 0) {
             $default_kasir = !empty($_SESSION['nama_admin']) ? mysqli_real_escape_string($koneksi, $_SESSION['nama_admin']) : 'Kasir Shift 1';
-            @mysqli_query($koneksi, "INSERT INTO shift_aktif (id, shift_nama, nama_kasir, updated_at) VALUES (1, 'Shift 1 (Pagi)', '$default_kasir', NOW())");
+            @mysqli_query($koneksi, "INSERT INTO shift_aktif (id, shift_nama, nama_kasir, updated_at) VALUES (1, 'Shift 1 (08:00 - 16:00)', '$default_kasir', NOW())");
+        } else {
+            @mysqli_query($koneksi, "UPDATE shift_aktif SET shift_nama = 'Shift 1 (08:00 - 16:00)' WHERE id = 1 AND (shift_nama LIKE '%Shift 1%' OR shift_nama LIKE '%Pagi%') AND shift_nama != 'Shift 1 (08:00 - 16:00)'");
+            @mysqli_query($koneksi, "UPDATE shift_aktif SET shift_nama = 'Shift 2 (16:00 - 23:00)' WHERE id = 1 AND (shift_nama LIKE '%Shift 2%' OR shift_nama LIKE '%Shift 3%' OR shift_nama LIKE '%Sore%' OR shift_nama LIKE '%Malam%') AND shift_nama != 'Shift 2 (16:00 - 23:00)'");
         }
 
         // 2. Kolom tambahan pada tabel pesanan
@@ -147,12 +151,39 @@ if (!function_exists('kopi_iye_find_meja')) {
 
 if (!function_exists('kopi_iye_base_url')) {
     function kopi_iye_base_url() {
-        $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['SERVER_PORT'] ?? '') == 443);
+        $fwd_proto = strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+        $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['SERVER_PORT'] ?? '') == 443)
+            || ($fwd_proto === 'https');
         $scheme = $is_https ? 'https' : 'http';
         $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
         $script_dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
         $script_dir = rtrim($script_dir, '/');
         return $scheme . '://' . $host . ($script_dir !== '' ? $script_dir : '');
+    }
+}
+
+if (!function_exists('kopi_iye_get_shift_options')) {
+    function kopi_iye_get_shift_options() {
+        return [
+            'Shift 1 (08:00 - 16:00)',
+            'Shift 2 (16:00 - 23:00)'
+        ];
+    }
+}
+
+if (!function_exists('kopi_iye_normalize_shift_nama')) {
+    function kopi_iye_normalize_shift_nama($shift_nama, $fallback = 'Shift 1 (08:00 - 16:00)') {
+        $raw = trim((string)$shift_nama);
+        if ($raw === '') return $fallback;
+        $low = strtolower($raw);
+        if (strpos($low, 'shift 1') !== false || strpos($low, 'pagi') !== false || strpos($low, '08:00') !== false) {
+            return 'Shift 1 (08:00 - 16:00)';
+        }
+        if (strpos($low, 'shift 2') !== false || strpos($low, 'shift 3') !== false || strpos($low, 'sore') !== false || strpos($low, 'malam') !== false || strpos($low, '16:00') !== false || strpos($low, '23:00') !== false) {
+            return 'Shift 2 (16:00 - 23:00)';
+        }
+        return $fallback;
     }
 }
 
@@ -163,13 +194,13 @@ if (!function_exists('kopi_iye_get_shift_aktif')) {
         if ($q && ($r = mysqli_fetch_assoc($q))) {
             $nama_db = !empty($r['nama_kasir']) ? $r['nama_kasir'] : 'Kasir Pagi';
             return [
-                'shift_nama' => !empty($r['shift_nama']) ? $r['shift_nama'] : 'Shift 1 (Pagi)',
+                'shift_nama' => kopi_iye_normalize_shift_nama($r['shift_nama'] ?? '', 'Shift 1 (08:00 - 16:00)'),
                 'nama_kasir' => ($nama_session !== '') ? $nama_session : $nama_db,
                 'updated_at' => $r['updated_at'] ?? date('Y-m-d H:i:s')
             ];
         }
         return [
-            'shift_nama' => $_SESSION['shift_nama_aktif'] ?? 'Shift 1 (Pagi)',
+            'shift_nama' => kopi_iye_normalize_shift_nama($_SESSION['shift_nama_aktif'] ?? '', 'Shift 1 (08:00 - 16:00)'),
             'nama_kasir' => ($nama_session !== '') ? $nama_session : ($_SESSION['nama_kasir_aktif'] ?? 'Kasir Pagi'),
             'updated_at' => date('Y-m-d H:i:s')
         ];
@@ -178,11 +209,11 @@ if (!function_exists('kopi_iye_get_shift_aktif')) {
 
 if (!function_exists('kopi_iye_set_shift_aktif')) {
     function kopi_iye_set_shift_aktif($koneksi, $shift_nama, $nama_kasir) {
-        $s = mysqli_real_escape_string($koneksi, trim($shift_nama));
+        $s_norm = kopi_iye_normalize_shift_nama($shift_nama, 'Shift 1 (08:00 - 16:00)');
+        $s = mysqli_real_escape_string($koneksi, $s_norm);
         $n = mysqli_real_escape_string($koneksi, trim($nama_kasir));
-        if ($s === '') $s = 'Shift 1 (Pagi)';
         if ($n === '') $n = 'Kasir';
-        $_SESSION['shift_nama_aktif'] = $s;
+        $_SESSION['shift_nama_aktif'] = $s_norm;
         $_SESSION['nama_kasir_aktif'] = $n;
         @mysqli_query($koneksi, "UPDATE shift_aktif SET shift_nama = '$s', nama_kasir = '$n', updated_at = NOW() WHERE id = 1");
     }

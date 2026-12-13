@@ -255,15 +255,26 @@ $saved_nama = $_SESSION['nama_pemesan'] ?? '';
 $saved_meja = $_SESSION['no_meja'] ?? ($is_qr_mode ? $qr_meja_nama : $default_meja_nama);
 $is_takeaway_init = ($saved_meja === 'Takeaway');
 
-// Hitung ringkasan keranjang untuk badge & panel
+// Hitung ringkasan keranjang untuk badge, panel & indikator kartu menu
 $cart_total_qty = 0;
 $cart_grand_total = 0;
+$cart_by_menu = [];
 foreach ($_SESSION['cart_pelanggan'] as $ck => $cv) {
     if (!is_array($cv)) continue;
-    $it = $menu_list[$cv['id_menu']] ?? null;
-    if ($it) {
-        $cart_total_qty += (int)$cv['qty'];
-        $cart_grand_total += ($it['harga'] * (int)$cv['qty']);
+    $id_cm = (int)($cv['id_menu'] ?? 0);
+    $qty_cm = (int)($cv['qty'] ?? 0);
+    $it = $menu_list[$id_cm] ?? null;
+    if ($it && $qty_cm > 0) {
+        $cart_total_qty += $qty_cm;
+        $cart_grand_total += ($it['harga'] * $qty_cm);
+        if (!isset($cart_by_menu[$id_cm])) {
+            $cart_by_menu[$id_cm] = [
+                'qty' => 0,
+                'last_key' => $ck
+            ];
+        }
+        $cart_by_menu[$id_cm]['qty'] += $qty_cm;
+        $cart_by_menu[$id_cm]['last_key'] = $ck;
     }
 }
 
@@ -369,18 +380,22 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                             $is_minuman = !$is_makanan;
                             $kat_type = $is_makanan ? 'makanan' : 'minuman';
 
-                            $visual = kopi_iye_menu_visual($m['nama_menu'], $kat_clean);
+                            $visual = kopi_iye_menu_visual($m['nama_menu'], $kat_clean, $m['gambar'] ?? '');
                             $sub_cat = $visual['sub_cat']; // kopi | non-kopi | makanan
                             $sisa = $m['sisa_porsi_calculated'];
                             $tersedia = ($sisa > 0);
                             $safe_js_name = htmlspecialchars($m['nama_menu'], ENT_QUOTES);
+                            $in_cart_info = $cart_by_menu[$id_m] ?? null;
+                            $qty_in_cart = $in_cart_info ? (int)$in_cart_info['qty'] : 0;
+                            $is_in_cart = ($qty_in_cart > 0);
+                            $last_cart_key = $in_cart_info['last_key'] ?? '';
                         ?>
                         <div class="col-xl-4 col-md-6 item-card-menu"
                              data-category="<?= $kat_type; ?>"
                              data-subcat="<?= $sub_cat; ?>"
                              data-stock="<?= $tersedia ? '1' : '0'; ?>"
                              data-nama="<?= htmlspecialchars(strtolower($m['nama_menu'] . ' ' . ($m['deskripsi'] ?? ''))); ?>">
-                            <div class="tave-product-card <?= $visual['glow']; ?> <?= !$tersedia ? 'out-of-stock' : ''; ?>">
+                            <div class="tave-product-card <?= $visual['glow']; ?> <?= !$tersedia ? 'out-of-stock' : ''; ?> <?= $is_in_cart ? 'in-cart' : ''; ?>">
                                 <div>
                                     <!-- Top Meta: Category + Stock & Expand Icon -->
                                     <div class="card-top-meta">
@@ -400,8 +415,8 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                                     </div>
 
                                     <!-- Center Visual Stage -->
-                                    <div class="card-visual-stage" <?php if ($tersedia): ?>onclick="openOrderModal(<?= $id_m; ?>, '<?= $safe_js_name; ?>', '<?= $kat_type; ?>')"<?php endif; ?>>
-                                        <?= $visual['svg']; ?>
+                                    <div class="card-visual-stage <?= $visual['has_photo'] ? 'has-photo' : ''; ?>" <?php if ($tersedia): ?>onclick="openOrderModal(<?= $id_m; ?>, '<?= $safe_js_name; ?>', '<?= $kat_type; ?>')"<?php endif; ?>>
+                                        <?= $visual['media']; ?>
                                     </div>
                                 </div>
 
@@ -415,7 +430,19 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                                         <div class="card-price-menu">Rp <?= number_format($m['harga'], 0, ',', '.'); ?></div>
                                     </div>
 
-                                    <?php if ($tersedia): ?>
+                                    <?php if ($is_in_cart): ?>
+                                        <div class="card-qty-controls">
+                                            <a href="index.php?reduce_cart=<?= urlencode($last_cart_key); ?>" class="btn-minus-square" title="Kurangi dari Keranjang">
+                                                <i class="fa-solid fa-minus"></i>
+                                            </a>
+                                            <span class="card-qty-count" title="<?= $qty_in_cart; ?> di keranjang"><?= $qty_in_cart; ?></span>
+                                            <?php if ($tersedia): ?>
+                                                <button type="button" class="btn-add-square in-cart" onclick="openOrderModal(<?= $id_m; ?>, '<?= $safe_js_name; ?>', '<?= $kat_type; ?>')" title="Tambah Lagi ke Pesanan">
+                                                    <i class="fa-solid fa-plus"></i>
+                                                </button>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php elseif ($tersedia): ?>
                                         <button type="button" class="btn-add-square" onclick="openOrderModal(<?= $id_m; ?>, '<?= $safe_js_name; ?>', '<?= $kat_type; ?>')" title="Tambah ke Pesanan">
                                             <i class="fa-solid fa-plus"></i>
                                         </button>
@@ -537,12 +564,12 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                                     $item = $menu_list[$id_c] ?? null;
                                     if (!$item) continue;
 
-                                    $thumb_vis = kopi_iye_menu_visual($item['nama_menu'], $item['nama_kategori'] ?? 'minuman');
+                                    $thumb_vis = kopi_iye_menu_visual($item['nama_menu'], $item['nama_kategori'] ?? 'minuman', $item['gambar'] ?? '');
                                     $subtotal_c = $item['harga'] * $qty_c;
                                 ?>
                                 <div class="order-item-row">
-                                    <div class="order-item-thumb">
-                                        <?= $thumb_vis['svg']; ?>
+                                    <div class="order-item-thumb <?= $thumb_vis['has_photo'] ? 'has-photo' : ''; ?>">
+                                        <?= $thumb_vis['thumb']; ?>
                                     </div>
                                     <div class="order-item-info">
                                         <div class="order-item-name"><?= htmlspecialchars($item['nama_menu']); ?></div>
@@ -674,9 +701,6 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                         <button type="button" class="note-preset-chip" onclick="appendNote('Tidak Pedas')">Tidak Pedas</button>
                         <button type="button" class="note-preset-chip" onclick="appendNote('Extra Pedas')">Extra Pedas</button>
                         <button type="button" class="note-preset-chip" onclick="appendNote('Saus Pisah')">Saus Pisah</button>
-                        <button type="button" class="note-preset-chip" onclick="appendNote('Tanpa Sayur')">Tanpa Sayur</button>
-                        <button type="button" class="note-preset-chip" onclick="appendNote('Tanpa Bawang')">Tanpa Bawang</button>
-                        <button type="button" class="note-preset-chip" onclick="appendNote('Bungkus Rapi')">Bungkus Rapi</button>
                     </div>
                 </div>
 
@@ -883,7 +907,7 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
             boxSuhu.style.display = 'none';
             varIce.checked = false;
             varHot.checked = false;
-            inpCatatan.placeholder = 'Contoh: Tidak pedas, saus pisah, tanpa sayur...';
+            inpCatatan.placeholder = 'Contoh: Tidak pedas, ekstra pedas, saus pisah...';
             presetMinuman.classList.add('d-none');
             presetMakanan.classList.remove('d-none');
         }

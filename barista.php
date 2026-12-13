@@ -19,7 +19,27 @@ while ($m = mysqli_fetch_assoc($q_menu)) {
 function get_barista_queue_data($koneksi, $menu_list, $shift_aktif) {
     $q_antrean = mysqli_query($koneksi, "SELECT no_meja, id_menu, SUM(qty) as total_qty, SUM(total_harga) as subtotal,
                                                 MAX(id_pesanan) as max_id,
-                                                MAX(status_barista) as status_barista,
+                                                CASE
+                                                    WHEN MIN(CASE status_barista
+                                                        WHEN 'menunggu' THEN 1
+                                                        WHEN 'diproses' THEN 2
+                                                        WHEN 'siap' THEN 3
+                                                        WHEN 'diantar' THEN 4
+                                                        ELSE 1 END) = 1 THEN 'menunggu'
+                                                    WHEN MIN(CASE status_barista
+                                                        WHEN 'menunggu' THEN 1
+                                                        WHEN 'diproses' THEN 2
+                                                        WHEN 'siap' THEN 3
+                                                        WHEN 'diantar' THEN 4
+                                                        ELSE 1 END) = 2 THEN 'diproses'
+                                                    WHEN MIN(CASE status_barista
+                                                        WHEN 'menunggu' THEN 1
+                                                        WHEN 'diproses' THEN 2
+                                                        WHEN 'siap' THEN 3
+                                                        WHEN 'diantar' THEN 4
+                                                        ELSE 1 END) = 3 THEN 'siap'
+                                                    ELSE 'diantar'
+                                                END as status_barista,
                                                 MAX(nama_kasir) as nama_kasir,
                                                 MAX(shift_kasir) as shift_kasir,
                                                 MIN(waktu_pesan) as waktu_masuk
@@ -33,6 +53,7 @@ function get_barista_queue_data($koneksi, $menu_list, $shift_aktif) {
     $total_porsi_aktif = 0;
     $count_menunggu = 0;
     $count_diproses = 0;
+    $count_siap = 0;
 
     if ($q_antrean) {
         while ($a = mysqli_fetch_assoc($q_antrean)) {
@@ -54,25 +75,33 @@ function get_barista_queue_data($koneksi, $menu_list, $shift_aktif) {
             $nama_m = $item_menu ? $item_menu['nama_menu'] : 'Menu #' . $clean_id;
             $kat_m = $item_menu ? ($item_menu['nama_kategori'] ?? 'Minuman') : 'Minuman';
             $is_makanan = kopi_iye_is_makanan($nama_m, $kat_m);
+            $item_status = !empty($a['status_barista']) ? $a['status_barista'] : 'menunggu';
 
             $a['nama_menu'] = $nama_m;
             $a['is_makanan'] = $is_makanan;
             $a['jenis_label'] = $is_makanan ? 'Makanan' : 'Minuman';
             $a['catatan'] = trim($catatan_text);
             $a['is_kasir_paid'] = $is_kasir_paid;
+            $a['item_status'] = $item_status;
 
             $meja_key = $a['no_meja'];
             if (!isset($antrean_list[$meja_key])) {
                 $antrean_list[$meja_key] = [
                     'items' => [],
                     'is_kasir_direct' => $is_kasir_paid,
-                    'status_barista' => !empty($a['status_barista']) ? $a['status_barista'] : 'menunggu',
+                    'status_barista' => 'menunggu',
                     'nama_kasir' => !empty($a['nama_kasir']) ? $a['nama_kasir'] : $shift_aktif['nama_kasir'],
-                    'shift_kasir' => !empty($a['shift_kasir']) ? $a['shift_kasir'] : $shift_aktif['shift_nama'],
+                    'shift_kasir' => !empty($a['shift_kasir']) ? kopi_iye_normalize_shift_nama($a['shift_kasir'], $shift_aktif['shift_nama']) : $shift_aktif['shift_nama'],
                     'waktu_masuk' => !empty($a['waktu_masuk']) ? $a['waktu_masuk'] : date('Y-m-d H:i:s'),
                     'max_id' => (int)$a['max_id'],
                     'has_minuman' => false,
                     'has_makanan' => false,
+                    'has_siap' => false,
+                    'has_menunggu' => false,
+                    'has_diproses' => false,
+                    'items_total' => 0,
+                    'items_siap' => 0,
+                    'items_diantar' => 0,
                     'total_tagihan' => 0,
                     'total_qty_meja' => 0
                 ];
@@ -81,9 +110,6 @@ function get_barista_queue_data($koneksi, $menu_list, $shift_aktif) {
             if ($is_kasir_paid) {
                 $antrean_list[$meja_key]['is_kasir_direct'] = true;
             }
-            if ($a['status_barista'] === 'diproses') {
-                $antrean_list[$meja_key]['status_barista'] = 'diproses';
-            }
             if ((int)$a['max_id'] > $antrean_list[$meja_key]['max_id']) {
                 $antrean_list[$meja_key]['max_id'] = (int)$a['max_id'];
             }
@@ -91,6 +117,18 @@ function get_barista_queue_data($koneksi, $menu_list, $shift_aktif) {
                 $antrean_list[$meja_key]['has_makanan'] = true;
             } else {
                 $antrean_list[$meja_key]['has_minuman'] = true;
+            }
+
+            $antrean_list[$meja_key]['items_total']++;
+            if ($item_status === 'diantar') {
+                $antrean_list[$meja_key]['items_diantar']++;
+            } elseif ($item_status === 'siap') {
+                $antrean_list[$meja_key]['items_siap']++;
+                $antrean_list[$meja_key]['has_siap'] = true;
+            } elseif ($item_status === 'diproses') {
+                $antrean_list[$meja_key]['has_diproses'] = true;
+            } else {
+                $antrean_list[$meja_key]['has_menunggu'] = true;
             }
 
             $antrean_list[$meja_key]['items'][] = $a;
@@ -105,13 +143,27 @@ function get_barista_queue_data($koneksi, $menu_list, $shift_aktif) {
         }
     }
 
-    foreach ($antrean_list as $mk => $dt) {
-        if ($dt['status_barista'] === 'diproses') {
+    // Tentukan status agregat tiap tiket meja berdasarkan status per item
+    foreach ($antrean_list as $mk => &$dt) {
+        if ($dt['items_total'] > 0 && $dt['items_diantar'] === $dt['items_total']) {
+            $dt['status_barista'] = 'diantar';
+            $count_siap++;
+        } elseif ($dt['has_siap'] || $dt['items_diantar'] > 0) {
+            $dt['status_barista'] = $dt['has_siap'] ? 'siap' : 'diproses';
+            if ($dt['has_siap']) {
+                $count_siap++;
+            } else {
+                $count_diproses++;
+            }
+        } elseif ($dt['has_diproses']) {
+            $dt['status_barista'] = 'diproses';
             $count_diproses++;
         } else {
+            $dt['status_barista'] = 'menunggu';
             $count_menunggu++;
         }
     }
+    unset($dt);
 
     // Ringkasan pesanan terbaru untuk toast notifikasi
     $latest_items_arr = [];
@@ -125,7 +177,10 @@ function get_barista_queue_data($koneksi, $menu_list, $shift_aktif) {
     }
 
     $hash_payload = json_encode(array_map(function($t) {
-        return [$t['max_id'], $t['status_barista'], $t['total_qty_meja'], $t['is_kasir_direct']];
+        $item_statuses = array_map(function($it) {
+            return $it['id_menu'] . ':' . $it['item_status'] . ':' . $it['total_qty'];
+        }, $t['items']);
+        return [$t['max_id'], $t['status_barista'], $t['total_qty_meja'], $t['is_kasir_direct'], $item_statuses];
     }, $antrean_list));
 
     return [
@@ -133,6 +188,7 @@ function get_barista_queue_data($koneksi, $menu_list, $shift_aktif) {
         'open_count' => count($antrean_list),
         'count_menunggu' => $count_menunggu,
         'count_diproses' => $count_diproses,
+        'count_siap' => $count_siap,
         'total_porsi_aktif' => $total_porsi_aktif,
         'latest_id' => $latest_global_id,
         'latest_meja' => $latest_meja_name,
@@ -160,10 +216,39 @@ if (isset($_GET['ajax_poll'])) {
     exit;
 }
 
-// 2. Aksi Barista: Mulai Racik / Masak Pesanan
+// 2. Aksi Barista: Mulai Racik / Masak Pesanan (hanya item yang masih menunggu)
 if (isset($_POST['mulai_racik'])) {
     $meja_racik = mysqli_real_escape_string($koneksi, $_POST['meja_antrean']);
-    mysqli_query($koneksi, "UPDATE pesanan SET status_barista = 'diproses' WHERE no_meja = '$meja_racik' AND status_closing = 'open'");
+    mysqli_query($koneksi, "UPDATE pesanan SET status_barista = 'diproses' WHERE no_meja = '$meja_racik' AND status_closing = 'open' AND (status_barista = 'menunggu' OR status_barista = '' OR status_barista IS NULL)");
+    if (!empty($_POST['ajax_action'])) {
+        header('Content-Type: application/json');
+        echo json_encode(['ok' => true]);
+        exit;
+    }
+    header("Location: barista.php");
+    exit;
+}
+
+// 2b. Aksi Barista per Item: Ubah Status Item (diproses / siap / diantar)
+if (isset($_POST['update_item_status'])) {
+    $meja_item = mysqli_real_escape_string($koneksi, $_POST['meja_antrean'] ?? '');
+    $raw_id_item = mysqli_real_escape_string($koneksi, $_POST['raw_id_menu'] ?? '');
+    $target_status = $_POST['target_status'] ?? '';
+    $allowed_statuses = ['menunggu', 'diproses', 'siap', 'diantar'];
+
+    if ($meja_item !== '' && $raw_id_item !== '' && in_array($target_status, $allowed_statuses, true)) {
+        $st_esc = mysqli_real_escape_string($koneksi, $target_status);
+        mysqli_query($koneksi, "UPDATE pesanan 
+                                SET status_barista = '$st_esc' 
+                                WHERE no_meja = '$meja_item' 
+                                  AND id_menu = '$raw_id_item' 
+                                  AND status_closing = 'open'");
+    }
+    if (!empty($_POST['ajax_action'])) {
+        header('Content-Type: application/json');
+        echo json_encode(['ok' => true]);
+        exit;
+    }
     header("Location: barista.php");
     exit;
 }
@@ -220,9 +305,26 @@ function render_barista_cards_html($antrean_list) {
                 $items_ant = $data_ant['items'];
                 $has_minuman = $data_ant['has_minuman'];
                 $has_makanan = $data_ant['has_makanan'];
+                $has_siap = !empty($data_ant['has_siap']);
+                $has_menunggu = !empty($data_ant['has_menunggu']);
+                $items_total = (int)($data_ant['items_total'] ?? count($items_ant));
+                $items_siap = (int)($data_ant['items_siap'] ?? 0);
+                $items_diantar = (int)($data_ant['items_diantar'] ?? 0);
+                $all_diantar = ($items_total > 0 && $items_diantar === $items_total);
+                $progress_pct = $items_total > 0 ? round(($items_diantar / $items_total) * 100) : 0;
                 $waktu_jam = !empty($data_ant['waktu_masuk']) ? date('H:i', strtotime($data_ant['waktu_masuk'])) : date('H:i');
                 $nama_kasir_tiket = $data_ant['nama_kasir'];
                 $shift_kasir_tiket = $data_ant['shift_kasir'];
+
+                if ($all_diantar) {
+                    $ticket_border = '#10B981';
+                } elseif ($has_siap) {
+                    $ticket_border = '#3B82F6';
+                } elseif ($status_b === 'diproses') {
+                    $ticket_border = '#F59E0B';
+                } else {
+                    $ticket_border = '#FECDD3';
+                }
 
                 $receipt_json = htmlspecialchars(json_encode([
                     'meja' => $meja_name,
@@ -244,9 +346,10 @@ function render_barista_cards_html($antrean_list) {
             ?>
             <div class="col-xl-4 col-md-6 barista-ticket-col"
                  data-status="<?= htmlspecialchars($status_b); ?>"
+                 data-siap="<?= ($has_siap || $all_diantar) ? '1' : '0'; ?>"
                  data-minuman="<?= $has_minuman ? '1' : '0'; ?>"
                  data-makanan="<?= $has_makanan ? '1' : '0'; ?>">
-                <div class="queue-ticket-card" style="border-width: 2px; border-color: <?= $status_b === 'diproses' ? '#F59E0B' : '#FECDD3'; ?>;">
+                <div class="queue-ticket-card" style="border-width: 2px; border-color: <?= $ticket_border; ?>;">
                     <div>
                         <!-- Top Ticket Header -->
                         <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 pb-2 mb-2 border-bottom">
@@ -263,9 +366,17 @@ function render_barista_cards_html($antrean_list) {
                             </div>
 
                             <div class="text-end d-flex flex-column align-items-end gap-1">
-                                <?php if ($status_b === 'diproses'): ?>
+                                <?php if ($all_diantar): ?>
+                                    <span class="badge rounded-pill px-2 py-1" style="background: #ECFDF5; color: #059669; font-weight: 800; font-size: 0.7rem;">
+                                        <i class="fa-solid fa-circle-check me-1"></i>Semua Diantar
+                                    </span>
+                                <?php elseif ($has_siap): ?>
+                                    <span class="badge rounded-pill px-2 py-1" style="background: #EFF6FF; color: #2563EB; font-weight: 800; font-size: 0.7rem;">
+                                        <i class="fa-solid fa-bell-concierge me-1"></i><?= $items_siap; ?> Siap Antar
+                                    </span>
+                                <?php elseif ($status_b === 'diproses'): ?>
                                     <span class="badge rounded-pill px-2 py-1" style="background: #FEF3C7; color: #D97706; font-weight: 800; font-size: 0.7rem;">
-                                        <i class="fa-solid fa-fire-burner me-1"></i>Sedang Diracik
+                                        <i class="fa-solid fa-fire-burner me-1"></i><?= $items_diantar > 0 ? 'Sebagian Diantar' : 'Sedang Diracik'; ?>
                                     </span>
                                 <?php else: ?>
                                     <span class="badge rounded-pill px-2 py-1" style="background: #FFF1F2; color: #EB1F2A; font-weight: 800; font-size: 0.7rem;">
@@ -281,33 +392,120 @@ function render_barista_cards_html($antrean_list) {
                             </div>
                         </div>
 
+                        <!-- Progress Penyajian per Item -->
+                        <div class="barista-progress-wrap mb-2">
+                            <div class="d-flex justify-content-between align-items-center mb-1" style="font-size: 0.7rem;">
+                                <span class="fw-bold text-muted">
+                                    Progress Antar: <strong class="<?= $all_diantar ? 'text-success' : 'text-dark'; ?>"><?= $items_diantar; ?>/<?= $items_total; ?> menu</strong>
+                                </span>
+                                <?php if ($items_siap > 0): ?>
+                                    <span class="fw-bold text-primary"><?= $items_siap; ?> siap diantar</span>
+                                <?php elseif ($all_diantar): ?>
+                                    <span class="fw-bold text-success">Lengkap ✓</span>
+                                <?php else: ?>
+                                    <span class="text-muted"><?= $progress_pct; ?>%</span>
+                                <?php endif; ?>
+                            </div>
+                            <div class="barista-progress-track">
+                                <div class="barista-progress-fill <?= $all_diantar ? 'complete' : ''; ?>" style="width: <?= $progress_pct; ?>%;"></div>
+                            </div>
+                        </div>
+
                         <!-- Daftar Menu yang Harus Dibuat Barista / Dapur -->
                         <ul class="list-unstyled small mb-3">
-                            <?php foreach ($items_ant as $i_a): ?>
-                            <li class="py-2 border-bottom" style="border-color: #F3F4F6 !important;">
-                                <div class="d-flex justify-content-between align-items-start">
-                                    <div class="d-flex align-items-start gap-2">
-                                        <span class="badge rounded-2 px-2 py-1 mt-1" style="background: <?= $i_a['is_makanan'] ? '#FFFBEB' : '#EFF6FF'; ?>; color: <?= $i_a['is_makanan'] ? '#D97706' : '#2563EB'; ?>; font-size: 0.68rem;">
+                            <?php foreach ($items_ant as $i_a):
+                                $ist = $i_a['item_status'] ?? 'menunggu';
+                                $is_item_siap = ($ist === 'siap');
+                                $is_item_diantar = ($ist === 'diantar');
+                            ?>
+                            <li class="barista-item-row py-2 border-bottom <?= $is_item_diantar ? 'is-delivered' : ($is_item_siap ? 'is-ready' : ''); ?>" style="border-color: #F3F4F6 !important;">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="d-flex align-items-start gap-2 min-w-0 flex-grow-1">
+                                        <span class="badge rounded-2 px-2 py-1 mt-1 flex-shrink-0" style="background: <?= $i_a['is_makanan'] ? '#FFFBEB' : '#EFF6FF'; ?>; color: <?= $i_a['is_makanan'] ? '#D97706' : '#2563EB'; ?>; font-size: 0.66rem;">
                                             <i class="fa-solid <?= $i_a['is_makanan'] ? 'fa-burger' : 'fa-mug-hot'; ?>"></i>
                                             <?= $i_a['jenis_label']; ?>
                                         </span>
-                                        <div>
-                                            <div class="fw-bold text-dark" style="font-size: 0.9rem;">
+                                        <div class="min-w-0">
+                                            <div class="fw-bold barista-item-title <?= $is_item_diantar ? 'text-muted text-decoration-line-through' : 'text-dark'; ?>" style="font-size: 0.88rem;">
                                                 <?= htmlspecialchars($i_a['nama_menu']); ?>
                                             </div>
                                             <?php if (!empty($i_a['catatan'])): ?>
-                                                <div class="note-chip mt-1" style="font-size: 0.74rem; padding: 3px 9px;">
-                                                    <i class="fa-solid fa-clipboard-check" style="font-size: 0.68rem;"></i>
+                                                <div class="note-chip mt-1" style="font-size: 0.72rem; padding: 2px 8px;">
+                                                    <i class="fa-solid fa-clipboard-check" style="font-size: 0.66rem;"></i>
                                                     <strong>Catatan:</strong> <?= htmlspecialchars($i_a['catatan']); ?>
                                                 </div>
                                             <?php else: ?>
-                                                <div class="text-muted" style="font-size: 0.7rem;">Penyajian Standar / Normal</div>
+                                                <div class="text-muted" style="font-size: 0.69rem;">Penyajian Standar / Normal</div>
                                             <?php endif; ?>
                                         </div>
                                     </div>
-                                    <span class="badge rounded-pill px-3 py-1 fw-extrabold" style="background: var(--brand-red); color: #FFFFFF; font-size: 0.85rem;">
+                                    <span class="badge rounded-pill px-2 py-1 fw-extrabold flex-shrink-0" style="background: <?= $is_item_diantar ? '#059669' : 'var(--brand-red)'; ?>; color: #FFFFFF; font-size: 0.8rem;">
                                         x<?= (int)$i_a['total_qty']; ?>
                                     </span>
+                                </div>
+
+                                <!-- Status & Tombol Aksi per Item -->
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mt-2 pt-1">
+                                    <div>
+                                        <?php if ($is_item_diantar): ?>
+                                            <span class="barista-item-pill pill-diantar">
+                                                <i class="fa-solid fa-check-double"></i> Sudah Diantar
+                                            </span>
+                                        <?php elseif ($is_item_siap): ?>
+                                            <span class="barista-item-pill pill-siap">
+                                                <i class="fa-solid fa-bell-concierge"></i> Selesai Diracik • Siap Antar
+                                            </span>
+                                        <?php elseif ($ist === 'diproses'): ?>
+                                            <span class="barista-item-pill pill-diproses">
+                                                <i class="fa-solid fa-fire-burner"></i> <?= $i_a['is_makanan'] ? 'Sedang Dimasak' : 'Sedang Diracik'; ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="barista-item-pill pill-menunggu">
+                                                <i class="fa-regular fa-clock"></i> Menunggu
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
+
+                                    <div class="d-flex align-items-center gap-1">
+                                        <?php if ($is_item_diantar): ?>
+                                            <button type="button"
+                                                    class="btn-item-action btn-item-undo"
+                                                    data-meja="<?= htmlspecialchars($meja_name, ENT_QUOTES); ?>"
+                                                    data-raw-id="<?= htmlspecialchars($i_a['id_menu'], ENT_QUOTES); ?>"
+                                                    data-status="siap"
+                                                    onclick="updateBaristaItemStatus(this)"
+                                                    title="Batalkan status diantar">
+                                                <i class="fa-solid fa-rotate-left"></i> Batal
+                                            </button>
+                                        <?php elseif ($is_item_siap): ?>
+                                            <button type="button"
+                                                    class="btn-item-action btn-item-antar"
+                                                    data-meja="<?= htmlspecialchars($meja_name, ENT_QUOTES); ?>"
+                                                    data-raw-id="<?= htmlspecialchars($i_a['id_menu'], ENT_QUOTES); ?>"
+                                                    data-status="diantar"
+                                                    onclick="updateBaristaItemStatus(this)">
+                                                <i class="fa-solid fa-person-walking-arrow-right"></i> Sudah Diantar
+                                            </button>
+                                        <?php else: ?>
+                                            <button type="button"
+                                                    class="btn-item-action btn-item-siap"
+                                                    data-meja="<?= htmlspecialchars($meja_name, ENT_QUOTES); ?>"
+                                                    data-raw-id="<?= htmlspecialchars($i_a['id_menu'], ENT_QUOTES); ?>"
+                                                    data-status="siap"
+                                                    onclick="updateBaristaItemStatus(this)">
+                                                <i class="fa-solid fa-check"></i> <?= $i_a['is_makanan'] ? 'Selesai Masak' : 'Selesai Racik'; ?>
+                                            </button>
+                                            <button type="button"
+                                                    class="btn-item-action btn-item-antar-soft"
+                                                    data-meja="<?= htmlspecialchars($meja_name, ENT_QUOTES); ?>"
+                                                    data-raw-id="<?= htmlspecialchars($i_a['id_menu'], ENT_QUOTES); ?>"
+                                                    data-status="diantar"
+                                                    onclick="updateBaristaItemStatus(this)"
+                                                    title="Langsung tandai sudah diantar ke customer">
+                                                <i class="fa-solid fa-check-double"></i> Diantar
+                                            </button>
+                                        <?php endif; ?>
+                                    </div>
                                 </div>
                             </li>
                             <?php endforeach; ?>
@@ -327,7 +525,7 @@ function render_barista_cards_html($antrean_list) {
                         </div>
 
                         <div class="d-flex flex-wrap gap-2">
-                            <?php if ($status_b !== 'diproses'): ?>
+                            <?php if ($has_menunggu): ?>
                             <form method="POST" action="barista.php" class="flex-fill">
                                 <input type="hidden" name="meja_antrean" value="<?= htmlspecialchars($meja_name); ?>">
                                 <button type="submit" name="mulai_racik" class="btn w-100 fw-bold py-2 rounded-3" style="background: #FFFBEB; color: #D97706; border: 1.5px solid #FDE68A; font-size: 0.82rem;">
@@ -340,7 +538,7 @@ function render_barista_cards_html($antrean_list) {
                                 <input type="hidden" name="meja_antrean" value="<?= htmlspecialchars($meja_name); ?>">
                                 <button type="submit" name="proses_antrean" class="btn-primary-red py-2" style="background: linear-gradient(135deg, #059669 0%, #047857 100%); box-shadow: 0 6px 16px rgba(5,150,105,0.22); font-size: 0.82rem;">
                                     <i class="fa-solid fa-check-double"></i>
-                                    <span>Selesai &amp; Sajikan</span>
+                                    <span><?= $all_diantar ? 'Tutup Tiket (Selesai)' : 'Selesai Semua &amp; Sajikan'; ?></span>
                                 </button>
                             </form>
                         </div>
@@ -486,6 +684,9 @@ if (isset($_GET['ajax_cards'])) {
                     <button type="button" class="cat-pill" data-filter="diproses">
                         <i class="fa-solid fa-fire-burner"></i> Sedang Diracik
                     </button>
+                    <button type="button" class="cat-pill" data-filter="siap">
+                        <i class="fa-solid fa-bell-concierge"></i> Siap / Diantar
+                    </button>
                     <button type="button" class="cat-pill" data-filter="minuman">
                         <i class="fa-solid fa-mug-hot"></i> Minuman (Barista)
                     </button>
@@ -561,17 +762,51 @@ if (isset($_GET['ajax_cards'])) {
         const cols = document.querySelectorAll('.barista-ticket-col');
         cols.forEach(col => {
             const st = col.dataset.status;
+            const isSiap = col.dataset.siap === '1';
             const hasMinuman = col.dataset.minuman === '1';
             const hasMakanan = col.dataset.makanan === '1';
 
             let show = true;
-            if (activeBaristaFilter === 'menunggu') show = (st !== 'diproses');
+            if (activeBaristaFilter === 'menunggu') show = (st === 'menunggu');
             else if (activeBaristaFilter === 'diproses') show = (st === 'diproses');
+            else if (activeBaristaFilter === 'siap') show = isSiap;
             else if (activeBaristaFilter === 'minuman') show = hasMinuman;
             else if (activeBaristaFilter === 'makanan') show = hasMakanan;
 
             col.classList.toggle('d-none', !show);
         });
+    }
+
+    function updateBaristaItemStatus(btn) {
+        if (!btn || btn.disabled) return;
+        const meja = btn.dataset.meja || '';
+        const rawId = btn.dataset.rawId || '';
+        const status = btn.dataset.status || '';
+        if (!meja || !rawId || !status) return;
+
+        btn.disabled = true;
+        btn.style.opacity = '0.65';
+
+        const fd = new FormData();
+        fd.append('update_item_status', '1');
+        fd.append('ajax_action', '1');
+        fd.append('meja_antrean', meja);
+        fd.append('raw_id_menu', rawId);
+        fd.append('target_status', status);
+
+        fetch('barista.php', { method: 'POST', body: fd })
+            .then(r => r.json())
+            .then(() => {
+                if (typeof window.refreshBaristaQueueDOM === 'function') {
+                    window.refreshBaristaQueueDOM();
+                } else {
+                    window.location.reload();
+                }
+            })
+            .catch(() => {
+                btn.disabled = false;
+                btn.style.opacity = '1';
+            });
     }
 
     document.querySelectorAll('#baristaFilterPills .cat-pill').forEach(btn => {

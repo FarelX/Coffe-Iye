@@ -26,7 +26,7 @@ if (isset($_POST['login'])) {
         $_SESSION['nama_admin']      = $nama_final;
 
         if (function_exists('kopi_iye_set_shift_aktif')) {
-            $cur_shift = function_exists('kopi_iye_get_shift_aktif') ? kopi_iye_get_shift_aktif($koneksi) : ['shift_nama' => 'Shift 1 (Pagi)'];
+            $cur_shift = function_exists('kopi_iye_get_shift_aktif') ? kopi_iye_get_shift_aktif($koneksi) : ['shift_nama' => 'Shift 1 (08:00 - 16:00)'];
             kopi_iye_set_shift_aktif($koneksi, $cur_shift['shift_nama'], $nama_final);
         }
         

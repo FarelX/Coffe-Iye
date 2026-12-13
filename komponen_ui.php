@@ -36,7 +36,7 @@ if (!function_exists('kopi_iye_sidebar')) {
         global $koneksi;
         $is_logged_in = !empty($_SESSION['admin_logged_in']);
         $shift_info = function_exists('kopi_iye_get_shift_aktif') && isset($koneksi) ? kopi_iye_get_shift_aktif($koneksi) : [
-            'shift_nama' => 'Shift 1 (Pagi)',
+            'shift_nama' => 'Shift 1 (08:00 - 16:00)',
             'nama_kasir' => $_SESSION['nama_admin'] ?? 'Kopi Iye Crew'
         ];
         $admin_name = $shift_info['nama_kasir'];
@@ -149,7 +149,7 @@ if (!function_exists('kopi_iye_topbar')) {
     function kopi_iye_topbar($page_title, $subtitle_pill = '', $open_orders_count = 0, $extra_right_html = '') {
         global $koneksi;
         $shift_info = function_exists('kopi_iye_get_shift_aktif') && isset($koneksi) ? kopi_iye_get_shift_aktif($koneksi) : [
-            'shift_nama' => 'Shift 1 (Pagi)',
+            'shift_nama' => 'Shift 1 (08:00 - 16:00)',
             'nama_kasir' => 'Kasir'
         ];
         ?>
@@ -243,14 +243,41 @@ if (!function_exists('kopi_iye_customer_qr_topbar')) {
     }
 }
 
+if (!function_exists('kopi_iye_menu_photo_url')) {
+    /**
+     * Validasi & hasilkan URL relatif aman untuk foto menu yang tersimpan di folder images/
+     */
+    function kopi_iye_menu_photo_url($gambar = '') {
+        $raw = trim((string)$gambar);
+        if ($raw === '') return '';
+        $rel = (strpos($raw, '/') === false && strpos($raw, '\\') === false)
+            ? 'images/' . $raw
+            : str_replace('\\', '/', $raw);
+        $rel = ltrim($rel, '/');
+        if (strpos($rel, '..') !== false) return '';
+
+        $abs = __DIR__ . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $rel);
+        if (!is_file($abs)) return '';
+
+        $segments = array_map('rawurlencode', explode('/', $rel));
+        return implode('/', $segments);
+    }
+}
+
 if (!function_exists('kopi_iye_menu_visual')) {
     /**
-     * Menghasilkan ilustrasi SVG Cup / Food realistis ala kafe modern berdasarkan nama & kategori menu
+     * Menghasilkan foto produk (jika tersedia di DB & file ada) atau fallback ilustrasi SVG Cup / Food
      */
-    function kopi_iye_menu_visual($nama_menu, $kategori = 'minuman') {
+    function kopi_iye_menu_visual($nama_menu, $kategori = 'minuman', $gambar = '') {
         static $svg_seq = 0;
         $svg_seq++;
         $gid = 'ki_grad_' . $svg_seq;
+
+        $photo_url = kopi_iye_menu_photo_url($gambar);
+        $has_photo = ($photo_url !== '');
+        $alt_safe = htmlspecialchars($nama_menu, ENT_QUOTES);
+        $img_card = $has_photo ? '<img src="' . $photo_url . '" alt="' . $alt_safe . '" class="card-menu-photo" loading="lazy">' : '';
+        $img_thumb = $has_photo ? '<img src="' . $photo_url . '" alt="' . $alt_safe . '" class="thumb-menu-photo" loading="lazy">' : '';
 
         $n = strtolower($nama_menu);
         $k = strtolower($kategori);
@@ -279,7 +306,15 @@ if (!function_exists('kopi_iye_menu_visual')) {
                         </linearGradient>
                     </defs>
                 </svg>';
-                return ['svg' => $svg, 'glow' => 'glow-food', 'sub_cat' => 'makanan'];
+                return [
+                    'svg' => $svg,
+                    'media' => $has_photo ? $img_card : $svg,
+                    'thumb' => $has_photo ? $img_thumb : $svg,
+                    'has_photo' => $has_photo,
+                    'photo_url' => $photo_url,
+                    'glow' => 'glow-food',
+                    'sub_cat' => 'makanan'
+                ];
             }
 
             // Default Food Bowl / Gourmet Dish
@@ -303,7 +338,15 @@ if (!function_exists('kopi_iye_menu_visual')) {
                     </linearGradient>
                 </defs>
             </svg>';
-            return ['svg' => $svg, 'glow' => 'glow-food', 'sub_cat' => 'makanan'];
+            return [
+                'svg' => $svg,
+                'media' => $has_photo ? $img_card : $svg,
+                'thumb' => $has_photo ? $img_thumb : $svg,
+                'has_photo' => $has_photo,
+                'photo_url' => $photo_url,
+                'glow' => 'glow-food',
+                'sub_cat' => 'makanan'
+            ];
         }
 
         // Determine Drink Flavor Palette
@@ -314,7 +357,19 @@ if (!function_exists('kopi_iye_menu_visual')) {
         $glow = 'glow-kopi';
         $sub_cat = 'non-kopi';
 
-        if (strpos($n, 'matcha') !== false || strpos($n, 'green') !== false) {
+        if (strpos($n, 'americano') !== false || strpos($n, 'espresso') !== false || strpos($n, 'cold brew') !== false || strpos($n, 'hitam') !== false || strpos($n, 'black') !== false) {
+            $top_color = '#78350F';
+            $mid_color = '#291306';
+            $bot_color = '#451A03';
+            $glow = 'glow-kopi';
+            $sub_cat = 'kopi';
+        } elseif (strpos($n, 'kopi') !== false || strpos($n, 'coffee') !== false || strpos($n, 'latte') !== false || strpos($n, 'cappuccino') !== false || strpos($n, 'macchiato') !== false || strpos($n, 'butterscotch') !== false || strpos($n, 'caramel') !== false) {
+            $top_color = '#9A5B37';
+            $mid_color = '#C89B7B';
+            $bot_color = '#F7EFE6';
+            $glow = 'glow-kopi';
+            $sub_cat = 'kopi';
+        } elseif (strpos($n, 'matcha') !== false || strpos($n, 'green') !== false) {
             $top_color = '#86EFAC';
             $mid_color = '#16A34A';
             $bot_color = '#F0FDF4';
@@ -338,13 +393,7 @@ if (!function_exists('kopi_iye_menu_visual')) {
             $bot_color = '#EFE5DC';
             $glow = 'glow-choco';
             $sub_cat = (strpos($n, 'mocha') !== false) ? 'kopi' : 'non-kopi';
-        } elseif (strpos($n, 'americano') !== false || strpos($n, 'espresso') !== false || strpos($n, 'hitam') !== false || strpos($n, 'black') !== false) {
-            $top_color = '#78350F';
-            $mid_color = '#291306';
-            $bot_color = '#451A03';
-            $glow = 'glow-kopi';
-            $sub_cat = 'kopi';
-        } elseif (strpos($n, 'teh') !== false || strpos($n, 'tea') !== false || strpos($n, 'lemon') !== false) {
+        } elseif (strpos($n, 'mango') !== false || strpos($n, 'teh') !== false || strpos($n, 'tea') !== false || strpos($n, 'lemon') !== false || strpos($n, 'milk') !== false || strpos($n, 'vanilla') !== false) {
             $top_color = '#FDBA74';
             $mid_color = '#C2410C';
             $bot_color = '#FFEDD5';
@@ -391,7 +440,15 @@ if (!function_exists('kopi_iye_menu_visual')) {
             </defs>
         </svg>';
 
-        return ['svg' => $svg, 'glow' => $glow, 'sub_cat' => $sub_cat];
+        return [
+            'svg' => $svg,
+            'media' => $has_photo ? $img_card : $svg,
+            'thumb' => $has_photo ? $img_thumb : $svg,
+            'has_photo' => $has_photo,
+            'photo_url' => $photo_url,
+            'glow' => $glow,
+            'sub_cat' => $sub_cat
+        ];
     }
 }
 

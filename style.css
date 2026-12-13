@@ -612,6 +612,16 @@ body.sidebar-collapsed .topbar-expand-btn {
     opacity: 0.68;
 }
 
+.tave-product-card.in-cart {
+    border: 1.5px solid var(--brand-red);
+    box-shadow: 0 6px 18px rgba(235, 31, 42, 0.12);
+}
+
+.tave-product-card.in-cart:hover {
+    border-color: var(--brand-red);
+    box-shadow: 0 12px 26px rgba(235, 31, 42, 0.18);
+}
+
 /* Soft Ambient Flavor Glow at Card Bottom (like reference) */
 .tave-product-card::before {
     content: '';
@@ -719,6 +729,40 @@ body.sidebar-collapsed .topbar-expand-btn {
     transform: scale(1.05) translateY(-2px);
 }
 
+.card-visual-stage.has-photo {
+    height: 152px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #18181B;
+    margin: 8px 0 10px;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.1);
+}
+
+.card-menu-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.3s ease;
+}
+
+.tave-product-card:hover .card-menu-photo {
+    transform: scale(1.06);
+}
+
+.order-item-thumb.has-photo {
+    padding: 0 !important;
+    overflow: hidden;
+}
+
+.thumb-menu-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: inherit;
+}
+
 .card-bottom-info {
     display: flex;
     align-items: flex-end;
@@ -793,6 +837,66 @@ body.sidebar-collapsed .topbar-expand-btn {
     background: var(--bg-muted);
     color: var(--text-muted);
     cursor: not-allowed;
+}
+
+.card-bottom-info > .card-qty-controls {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 12px;
+    background: #FFFFFF;
+    border: 1px solid var(--brand-red-border);
+    box-shadow: var(--shadow-xs);
+}
+
+.btn-minus-square {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid var(--brand-red-border);
+    background: var(--brand-red-soft);
+    color: var(--brand-red);
+    font-size: 0.76rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.16s ease;
+}
+
+.btn-minus-square:hover {
+    background: var(--brand-red);
+    border-color: var(--brand-red);
+    color: #FFFFFF;
+}
+
+.card-qty-count {
+    min-width: 20px;
+    text-align: center;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1;
+}
+
+.card-qty-controls .btn-add-square.in-cart {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    font-size: 0.76rem;
+    background: var(--brand-red);
+    border-color: var(--brand-red);
+    color: #FFFFFF;
+    box-shadow: none;
+}
+
+.card-qty-controls .btn-add-square.in-cart:hover:not(:disabled) {
+    background: var(--brand-red-hover);
+    border-color: var(--brand-red-hover);
 }
 
 /* ==========================================================================
@@ -1408,6 +1512,143 @@ body.sidebar-collapsed .topbar-expand-btn {
         opacity: 1;
         transform: translateX(0) scale(1);
     }
+}
+
+/* ==========================================================================
+   BARISTA & DAPUR PER-ITEM STATUS CONTROLS
+   ========================================================================== */
+
+.barista-progress-wrap {
+    background: #FAFAFB;
+    border: 1px solid var(--border-light);
+    border-radius: 10px;
+    padding: 7px 10px;
+}
+
+.barista-progress-track {
+    height: 6px;
+    background: #E5E7EB;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.barista-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #3B82F6 0%, #10B981 100%);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+}
+
+.barista-progress-fill.complete {
+    background: #059669;
+}
+
+.barista-item-row {
+    border-radius: 10px;
+    padding-left: 6px;
+    padding-right: 6px;
+    transition: background-color 0.2s ease;
+}
+
+.barista-item-row.is-ready {
+    background: #F8FAFF;
+}
+
+.barista-item-row.is-delivered {
+    background: #F0FDF4;
+    opacity: 0.88;
+}
+
+.barista-item-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.67rem;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+}
+
+.barista-item-pill.pill-menunggu {
+    background: #FFF1F2;
+    color: #E11D48;
+}
+
+.barista-item-pill.pill-diproses {
+    background: #FEF3C7;
+    color: #B45309;
+}
+
+.barista-item-pill.pill-siap {
+    background: #DBEAFE;
+    color: #1D4ED8;
+}
+
+.barista-item-pill.pill-diantar {
+    background: #D1FAE5;
+    color: #047857;
+}
+
+.btn-item-action {
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    line-height: 1.2;
+}
+
+.btn-item-siap {
+    background: #EFF6FF;
+    color: #2563EB;
+    border-color: #BFDBFE;
+}
+
+.btn-item-siap:hover {
+    background: #2563EB;
+    border-color: #2563EB;
+    color: #FFFFFF;
+}
+
+.btn-item-antar {
+    background: #059669;
+    border-color: #059669;
+    color: #FFFFFF;
+    box-shadow: 0 3px 8px rgba(5, 150, 105, 0.2);
+}
+
+.btn-item-antar:hover {
+    background: #047857;
+    border-color: #047857;
+    color: #FFFFFF;
+}
+
+.btn-item-antar-soft {
+    background: #ECFDF5;
+    color: #059669;
+    border-color: #A7F3D0;
+}
+
+.btn-item-antar-soft:hover {
+    background: #059669;
+    border-color: #059669;
+    color: #FFFFFF;
+}
+
+.btn-item-undo {
+    background: #FFFFFF;
+    color: var(--text-muted);
+    border-color: var(--border-default);
+}
+
+.btn-item-undo:hover {
+    background: var(--bg-muted);
+    color: var(--text-primary);
 }
 
 /* ==========================================================================

@@ -12,6 +12,46 @@ if (isset($_GET['reset_demo'])) {
     exit;
 }
 
+// Helper Upload Foto Menu ke folder images/
+function kopi_iye_handle_menu_upload($file_key, $nama_menu = 'menu') {
+    if (empty($_FILES[$file_key]) || !isset($_FILES[$file_key]['error']) || $_FILES[$file_key]['error'] === UPLOAD_ERR_NO_FILE) {
+        return ['ok' => true, 'path' => null, 'error' => ''];
+    }
+    if ($_FILES[$file_key]['error'] !== UPLOAD_ERR_OK) {
+        return ['ok' => false, 'path' => null, 'error' => 'Gagal mengunggah file gambar.'];
+    }
+    $max_size = 5 * 1024 * 1024; // 5MB
+    if ((int)$_FILES[$file_key]['size'] > $max_size) {
+        return ['ok' => false, 'path' => null, 'error' => 'Ukuran foto maksimal 5 MB.'];
+    }
+    $tmp = $_FILES[$file_key]['tmp_name'];
+    $img_info = @getimagesize($tmp);
+    if ($img_info === false) {
+        return ['ok' => false, 'path' => null, 'error' => 'File yang diunggah bukan gambar valid.'];
+    }
+    $allowed_ext = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+    $ext = strtolower(pathinfo($_FILES[$file_key]['name'], PATHINFO_EXTENSION));
+    if (!in_array($ext, $allowed_ext, true)) {
+        return ['ok' => false, 'path' => null, 'error' => 'Format foto harus JPG, PNG, WEBP, atau GIF.'];
+    }
+
+    $upload_dir = __DIR__ . DIRECTORY_SEPARATOR . 'images';
+    if (!is_dir($upload_dir)) {
+        @mkdir($upload_dir, 0775, true);
+    }
+
+    $slug = preg_replace('/[^a-z0-9]+/', '-', strtolower(trim($nama_menu)));
+    $slug = trim($slug, '-');
+    if ($slug === '') $slug = 'menu';
+    $filename = 'menu-' . substr($slug, 0, 40) . '-' . time() . '-' . mt_rand(100, 999) . '.' . $ext;
+    $dest_abs = $upload_dir . DIRECTORY_SEPARATOR . $filename;
+
+    if (!move_uploaded_file($tmp, $dest_abs)) {
+        return ['ok' => false, 'path' => null, 'error' => 'Gagal menyimpan file foto ke folder images/.'];
+    }
+    return ['ok' => true, 'path' => 'images/' . $filename, 'error' => ''];
+}
+
 // Aksi Tambah Menu Cafe Baru
 if (isset($_POST['tambah_menu'])) {
     $nama_menu = mysqli_real_escape_string($koneksi, trim($_POST['nama_menu']));
@@ -19,7 +59,14 @@ if (isset($_POST['tambah_menu'])) {
     $harga = (float)$_POST['harga'];
     $deskripsi = mysqli_real_escape_string($koneksi, trim($_POST['deskripsi'] ?? ''));
 
-    mysqli_query($koneksi, "INSERT INTO menu (nama_menu, id_kategori, harga, deskripsi, stok) VALUES ('$nama_menu', '$id_kategori', '$harga', '$deskripsi', 100)");
+    $up = kopi_iye_handle_menu_upload('foto_menu', $_POST['nama_menu'] ?? 'menu');
+    if (!$up['ok']) {
+        echo "<script>alert('" . addslashes($up['error']) . "'); window.location='laporan.php';</script>";
+        exit;
+    }
+    $gambar_sql = $up['path'] !== null ? "'" . mysqli_real_escape_string($koneksi, $up['path']) . "'" : "NULL";
+
+    mysqli_query($koneksi, "INSERT INTO menu (nama_menu, id_kategori, harga, deskripsi, stok, gambar) VALUES ('$nama_menu', '$id_kategori', '$harga', '$deskripsi', 100, $gambar_sql)");
     echo "<script>alert('Menu Baru Berhasil Ditambahkan!'); window.location='laporan.php';</script>";
     exit;
 }
@@ -31,9 +78,24 @@ if (isset($_POST['edit_menu'])) {
     $id_kategori = (int)$_POST['id_kategori'];
     $harga = (float)$_POST['harga'];
     $deskripsi = mysqli_real_escape_string($koneksi, trim($_POST['deskripsi'] ?? ''));
+    $hapus_foto = !empty($_POST['hapus_foto']);
 
     if ($id_edit > 0 && $nama_menu !== '') {
-        mysqli_query($koneksi, "UPDATE menu SET nama_menu = '$nama_menu', id_kategori = '$id_kategori', harga = '$harga', deskripsi = '$deskripsi' WHERE id_menu = '$id_edit'");
+        $up = kopi_iye_handle_menu_upload('foto_menu', $_POST['nama_menu'] ?? 'menu');
+        if (!$up['ok']) {
+            echo "<script>alert('" . addslashes($up['error']) . "'); window.location='laporan.php';</script>";
+            exit;
+        }
+
+        $gambar_clause = '';
+        if ($up['path'] !== null) {
+            $g_esc = mysqli_real_escape_string($koneksi, $up['path']);
+            $gambar_clause = ", gambar = '$g_esc'";
+        } elseif ($hapus_foto) {
+            $gambar_clause = ", gambar = NULL";
+        }
+
+        mysqli_query($koneksi, "UPDATE menu SET nama_menu = '$nama_menu', id_kategori = '$id_kategori', harga = '$harga', deskripsi = '$deskripsi' $gambar_clause WHERE id_menu = '$id_edit'");
         echo "<script>alert('Data Menu Berhasil Diperbarui!'); window.location='laporan.php';</script>";
         exit;
     }
@@ -166,7 +228,7 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                                 while ($c = mysqli_fetch_assoc($q_closing)):
                                     $id_c = $c['id_closing'] ?? 0;
                                     $tgl = $c['tanggal'] ?? ($c['tanggal_closing'] ?? '-');
-                                    $shift_c = !empty($c['shift_kasir']) ? $c['shift_kasir'] : 'Shift Kasir';
+                                    $shift_c = !empty($c['shift_kasir']) ? kopi_iye_normalize_shift_nama($c['shift_kasir'], 'Shift Kasir') : 'Shift Kasir';
                                     $kasir_c = !empty($c['nama_kasir']) ? $c['nama_kasir'] : 'Kasir Bertugas';
                                     $label_modal = date('d F Y - H:i', strtotime($tgl)) . ' WIB (' . $shift_c . ' - ' . $kasir_c . ')';
                             ?>
@@ -225,7 +287,7 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                             </h6>
                         </div>
                         <div class="p-4">
-                            <form method="POST" action="laporan.php">
+                            <form method="POST" action="laporan.php" enctype="multipart/form-data">
                                 <div class="mb-3">
                                     <label class="field-label-clean">Nama Menu</label>
                                     <input type="text" name="nama_menu" class="input-clean" placeholder="Contoh: Kopi Susu Gula Aren" required>
@@ -242,9 +304,14 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                                     <label class="field-label-clean">Harga Jual (Rp)</label>
                                     <input type="number" name="harga" class="input-clean fw-bold" placeholder="15000" required>
                                 </div>
-                                <div class="mb-4">
+                                <div class="mb-3">
                                     <label class="field-label-clean">Deskripsi / Varian</label>
                                     <input type="text" name="deskripsi" class="input-clean" placeholder="Contoh: Signature Ice / Hot">
+                                </div>
+                                <div class="mb-4">
+                                    <label class="field-label-clean">Foto Produk (Opsional)</label>
+                                    <input type="file" name="foto_menu" class="form-control form-control-sm rounded-3" accept="image/jpeg,image/png,image/webp,image/gif">
+                                    <div class="text-muted mt-1" style="font-size: 0.7rem;">Format JPG/PNG/WEBP maks. 5MB. Jika kosong, otomatis memakai ilustrasi emoji.</div>
                                 </div>
                                 <button type="submit" name="tambah_menu" class="btn-primary-red">
                                     <i class="fa-solid fa-floppy-disk"></i>
@@ -289,23 +356,29 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                                     <?php 
                                     $no_m = 1;
                                     foreach ($menu_list_master as $m): 
-                                        $vis_master = kopi_iye_menu_visual($m['nama_menu'], $m['nama_kategori'] ?? 'minuman');
+                                        $vis_master = kopi_iye_menu_visual($m['nama_menu'], $m['nama_kategori'] ?? 'minuman', $m['gambar'] ?? '');
                                         $menu_edit_json = htmlspecialchars(json_encode([
                                             'id_menu' => (int)$m['id_menu'],
                                             'nama_menu' => $m['nama_menu'],
                                             'id_kategori' => (int)$m['id_kategori'],
                                             'harga' => (float)$m['harga'],
-                                            'deskripsi' => $m['deskripsi'] ?? ''
+                                            'deskripsi' => $m['deskripsi'] ?? '',
+                                            'photo_url' => $vis_master['photo_url']
                                         ]), ENT_QUOTES);
                                     ?>
                                     <tr class="master-menu-row" data-nama="<?= htmlspecialchars(strtolower($m['nama_menu'] . ' ' . ($m['nama_kategori'] ?? ''))); ?>">
                                         <td class="ps-4 fw-bold text-muted"><?= $no_m++; ?></td>
                                         <td>
                                             <div class="d-flex align-items-center gap-2">
-                                                <div class="order-item-thumb" style="width: 38px; height: 38px; border-radius: 10px;">
-                                                    <?= $vis_master['svg']; ?>
+                                                <div class="order-item-thumb <?= $vis_master['has_photo'] ? 'has-photo' : ''; ?>" style="width: 42px; height: 42px; border-radius: 10px;">
+                                                    <?= $vis_master['thumb']; ?>
                                                 </div>
-                                                <span class="fw-bold text-dark"><?= htmlspecialchars($m['nama_menu']); ?></span>
+                                                <div>
+                                                    <span class="fw-bold text-dark d-block"><?= htmlspecialchars($m['nama_menu']); ?></span>
+                                                    <span class="text-muted" style="font-size: 0.68rem;">
+                                                        <?= $vis_master['has_photo'] ? '<i class="fa-regular fa-image text-success me-1"></i>Foto produk' : '<i class="fa-regular fa-face-smile me-1"></i>Ilustrasi default'; ?>
+                                                    </span>
+                                                </div>
                                             </div>
                                         </td>
                                         <td>
@@ -351,7 +424,7 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form method="POST" action="laporan.php">
+            <form method="POST" action="laporan.php" enctype="multipart/form-data">
                 <div class="modal-body p-4">
                     <input type="hidden" name="id_menu" id="editMenuId">
                     <div class="mb-3">
@@ -370,9 +443,27 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
                         <label class="field-label-clean">Harga Jual (Rp)</label>
                         <input type="number" name="harga" id="editMenuHarga" class="input-clean fw-bold" min="0" required>
                     </div>
-                    <div class="mb-1">
+                    <div class="mb-3">
                         <label class="field-label-clean">Deskripsi / Varian</label>
                         <input type="text" name="deskripsi" id="editMenuDeskripsi" class="input-clean" placeholder="Contoh: Signature Ice / Hot">
+                    </div>
+                    <div class="mb-1">
+                        <label class="field-label-clean">Foto Produk</label>
+                        <div class="d-flex align-items-center gap-3 p-2 rounded-3 mb-2" style="background: #FAFAFB; border: 1px dashed var(--border-default);">
+                            <div id="editPhotoPreviewBox" class="d-flex align-items-center justify-content-center rounded-3 overflow-hidden flex-shrink-0" style="width: 58px; height: 58px; background: #F1F5F9;">
+                                <i class="fa-regular fa-image text-muted"></i>
+                            </div>
+                            <div class="min-w-0 flex-grow-1">
+                                <input type="file" name="foto_menu" id="editMenuFotoInput" class="form-control form-control-sm rounded-3" accept="image/jpeg,image/png,image/webp,image/gif">
+                                <div class="text-muted mt-1" style="font-size: 0.69rem;" id="editPhotoHint">Pilih foto baru untuk mengganti (JPG/PNG/WEBP maks. 5MB).</div>
+                            </div>
+                        </div>
+                        <div class="form-check d-none" id="editHapusFotoWrap">
+                            <input class="form-check-input" type="checkbox" name="hapus_foto" value="1" id="editHapusFoto">
+                            <label class="form-check-label small text-danger fw-semibold" for="editHapusFoto">
+                                Hapus foto &amp; gunakan ilustrasi emoji default
+                            </label>
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer border-0 px-4 pb-4 pt-0">
@@ -427,9 +518,38 @@ $open_orders_count = kopi_iye_get_open_count($koneksi);
         document.getElementById('editMenuKategori').value = data.id_kategori || '';
         document.getElementById('editMenuHarga').value = data.harga || 0;
         document.getElementById('editMenuDeskripsi').value = data.deskripsi || '';
+
+        const fileInput = document.getElementById('editMenuFotoInput');
+        const previewBox = document.getElementById('editPhotoPreviewBox');
+        const hapusWrap = document.getElementById('editHapusFotoWrap');
+        const hapusChk = document.getElementById('editHapusFoto');
+        if (fileInput) fileInput.value = '';
+        if (hapusChk) hapusChk.checked = false;
+
+        if (data.photo_url) {
+            previewBox.innerHTML = `<img src="${data.photo_url}" alt="Preview" style="width:100%;height:100%;object-fit:cover;">`;
+            hapusWrap.classList.remove('d-none');
+        } else {
+            previewBox.innerHTML = '<i class="fa-regular fa-face-smile text-muted fs-5" title="Menggunakan ilustrasi default"></i>';
+            hapusWrap.classList.add('d-none');
+        }
+
         var editModal = new bootstrap.Modal(document.getElementById('modalEditMenu'));
         editModal.show();
     }
+
+    document.getElementById('editMenuFotoInput')?.addEventListener('change', function() {
+        const previewBox = document.getElementById('editPhotoPreviewBox');
+        const hapusChk = document.getElementById('editHapusFoto');
+        if (this.files && this.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                previewBox.innerHTML = `<img src="${e.target.result}" alt="Preview" style="width:100%;height:100%;object-fit:cover;">`;
+            };
+            reader.readAsDataURL(this.files[0]);
+            if (hapusChk) hapusChk.checked = false;
+        }
+    });
 
     function showDetailModal(idClosing, infoTgl) {
         document.getElementById('detailModalTitle').innerText = 'Rincian Shift: ' + infoTgl;

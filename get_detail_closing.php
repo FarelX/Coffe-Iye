@@ -38,7 +38,7 @@ if ($has_id_closing && $id_closing > 0) {
 
 if ($q_items && mysqli_num_rows($q_items) > 0):
     $nama_kasir_shift = !empty($info_closing['nama_kasir']) ? $info_closing['nama_kasir'] : 'Kasir Shift';
-    $label_shift = !empty($info_closing['shift_kasir']) ? $info_closing['shift_kasir'] : 'Shift Kasir';
+    $label_shift = !empty($info_closing['shift_kasir']) ? kopi_iye_normalize_shift_nama($info_closing['shift_kasir'], 'Shift Kasir') : 'Shift Kasir';
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center p-3 mb-3 rounded-4" style="background: #FFF1F2; border: 1px solid #FECDD3;">
     <div>

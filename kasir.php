@@ -18,7 +18,7 @@ if (isset($_GET['clear_cart'])) {
 
 // 0. Aksi Simpan / Ganti Shift Aktif (Nama kasir otomatis sesuai akun yang login)
 if (isset($_POST['simpan_shift_kasir'])) {
-    $shift_pilih = trim($_POST['shift_nama'] ?? 'Shift 1 (Pagi)');
+    $shift_pilih = kopi_iye_normalize_shift_nama($_POST['shift_nama'] ?? '', 'Shift 1 (08:00 - 16:00)');
     $cur_shift = kopi_iye_get_shift_aktif($koneksi);
     $kasir_login = !empty($_SESSION['nama_admin']) ? trim((string)$_SESSION['nama_admin']) : $cur_shift['nama_kasir'];
     kopi_iye_set_shift_aktif($koneksi, $shift_pilih, $kasir_login);
@@ -285,7 +285,7 @@ if (isset($_POST['proses_antrean'])) {
 
 // 5. Aksi TUTUP PEMBUKUAN SHIFT (CLOSING KASIR DENGAN NAMA KASIR SESUAI AKUN LOGIN & SHIFT)
 if (isset($_POST['tutup_pembukuan'])) {
-    $shift_ditutup = mysqli_real_escape_string($koneksi, trim($_POST['shift_tutup'] ?? $shift_aktif['shift_nama']));
+    $shift_ditutup = mysqli_real_escape_string($koneksi, kopi_iye_normalize_shift_nama($_POST['shift_tutup'] ?? '', $shift_aktif['shift_nama']));
     $nama_kasir_raw = !empty($_SESSION['nama_admin']) ? trim((string)$_SESSION['nama_admin']) : $shift_aktif['nama_kasir'];
     $nama_kasir_tutup = mysqli_real_escape_string($koneksi, $nama_kasir_raw);
     $shift_berikutnya = trim($_POST['shift_berikutnya'] ?? '');
@@ -447,7 +447,7 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
                         <label class="field-label-clean mb-1" style="font-size: 0.7rem;">Pilih Shift Kasir</label>
                         <select name="shift_nama" class="select-clean fw-bold" style="height: 40px; font-size: 0.83rem;">
                             <?php 
-                            $opsi_shift = ['Shift 1 (Pagi)', 'Shift 2 (Sore)', 'Shift 3 (Malam)'];
+                            $opsi_shift = kopi_iye_get_shift_options();
                             foreach ($opsi_shift as $os):
                                 $sel_s = ($shift_aktif['shift_nama'] === $os) ? 'selected' : '';
                             ?>
@@ -625,7 +625,7 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
                             $is_minuman = !$is_makanan;
                             $kat_type = $is_makanan ? 'makanan' : 'minuman';
 
-                            $visual = kopi_iye_menu_visual($m['nama_menu'], $kat_clean);
+                            $visual = kopi_iye_menu_visual($m['nama_menu'], $kat_clean, $m['gambar'] ?? '');
                             $sub_cat = $visual['sub_cat'];
                             $s_dinamis = $m['stok_dinamis'];
                             $tersedia = ($s_dinamis > 0);
@@ -654,8 +654,8 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
                                         </div>
                                     </div>
 
-                                    <div class="card-visual-stage" <?php if ($tersedia): ?>onclick="openNoteModal(<?= $id_m; ?>, '<?= $safe_name; ?>', '<?= $kat_type; ?>')"<?php endif; ?>>
-                                        <?= $visual['svg']; ?>
+                                    <div class="card-visual-stage <?= $visual['has_photo'] ? 'has-photo' : ''; ?>" <?php if ($tersedia): ?>onclick="openNoteModal(<?= $id_m; ?>, '<?= $safe_name; ?>', '<?= $kat_type; ?>')"<?php endif; ?>>
+                                        <?= $visual['media']; ?>
                                     </div>
                                 </div>
 
@@ -756,12 +756,12 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
                                         $mk = $menu_list[$id_k] ?? null;
                                         if (!$mk) continue;
 
-                                        $thumb_k = kopi_iye_menu_visual($mk['nama_menu'], $mk['nama_kategori'] ?? 'minuman');
+                                        $thumb_k = kopi_iye_menu_visual($mk['nama_menu'], $mk['nama_kategori'] ?? 'minuman', $mk['gambar'] ?? '');
                                         $subk = $mk['harga'] * $qty_k;
                                     ?>
                                     <div class="order-item-row">
-                                        <div class="order-item-thumb">
-                                            <?= $thumb_k['svg']; ?>
+                                        <div class="order-item-thumb <?= $thumb_k['has_photo'] ? 'has-photo' : ''; ?>">
+                                            <?= $thumb_k['thumb']; ?>
                                         </div>
                                         <div class="order-item-info">
                                             <div class="order-item-name"><?= htmlspecialchars($mk['nama_menu']); ?></div>
@@ -891,9 +891,6 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
                         <button type="button" class="note-preset-chip" onclick="appendKasirNote('Tidak Pedas')">Tidak Pedas</button>
                         <button type="button" class="note-preset-chip" onclick="appendKasirNote('Extra Pedas')">Extra Pedas</button>
                         <button type="button" class="note-preset-chip" onclick="appendKasirNote('Saus Pisah')">Saus Pisah</button>
-                        <button type="button" class="note-preset-chip" onclick="appendKasirNote('Tanpa Sayur')">Tanpa Sayur</button>
-                        <button type="button" class="note-preset-chip" onclick="appendKasirNote('Tanpa Bawang')">Tanpa Bawang</button>
-                        <button type="button" class="note-preset-chip" onclick="appendKasirNote('Bungkus Rapi')">Bungkus Rapi</button>
                     </div>
                 </div>
                 <div class="modal-footer border-0 px-4 pb-4 pt-0">
@@ -997,7 +994,7 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
                         <label class="field-label-clean">Shift yang Ditutup Saat Ini</label>
                         <select name="shift_tutup" class="select-clean fw-bold" required>
                             <?php 
-                            $opsi_shift_t = ['Shift 1 (Pagi)', 'Shift 2 (Sore)', 'Shift 3 (Malam)'];
+                            $opsi_shift_t = kopi_iye_get_shift_options();
                             foreach ($opsi_shift_t as $ost):
                                 $sel_t = ($shift_aktif['shift_nama'] === $ost) ? 'selected' : '';
                             ?>
@@ -1021,7 +1018,7 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
                         <div>
                             <label class="field-label-clean" style="font-size: 0.72rem;">Shift Selanjutnya</label>
                             <?php
-                            $default_next_shift = ($shift_aktif['shift_nama'] === 'Shift 1 (Pagi)') ? 'Shift 2 (Sore)' : (($shift_aktif['shift_nama'] === 'Shift 2 (Sore)') ? 'Shift 3 (Malam)' : 'Shift 1 (Pagi)');
+                            $default_next_shift = ($shift_aktif['shift_nama'] === 'Shift 1 (08:00 - 16:00)') ? 'Shift 2 (16:00 - 23:00)' : 'Shift 1 (08:00 - 16:00)';
                             ?>
                             <select name="shift_berikutnya" class="select-clean fw-bold" style="height: 38px; font-size: 0.82rem;">
                                 <?php foreach ($opsi_shift_t as $osn): ?>
@@ -1286,7 +1283,7 @@ foreach ($_SESSION['cart_kasir'] as $kc => $ci) {
             boxVar.style.display = 'none';
             rIce.checked = false;
             rHot.checked = false;
-            inpCatatan.placeholder = 'Contoh: Tidak pedas, saus pisah, tanpa sayur...';
+            inpCatatan.placeholder = 'Contoh: Tidak pedas, ekstra pedas, saus pisah...';
             notesMinuman.classList.add('d-none');
             notesMakanan.classList.remove('d-none');
         }
